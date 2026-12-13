@@ -82,4 +82,22 @@ class AppColors {
       isDark ? const Color(0xFF2E4D3C) : const Color(0xFFBCE3CE);
   static Color get textMuted =>
       isDark ? const Color(0xFF9BA8A1) : const Color(0xFF757575);
+
+  // Token tambahan (nilai mode terang sama persis dengan warna lama di layar)
+  static Color get mintSoft =>
+      isDark ? const Color(0xFF1B3226) : const Color(0xFFE8F7F0);
+  static Color get mintSoftBorder =>
+      isDark ? const Color(0xFF2A4637) : const Color(0xFFCBEBD8);
+  static Color get peachSoft =>
+      isDark ? const Color(0xFF3A2520) : const Color(0xFFFFECE5);
+  static Color get peachSoftBorder =>
+      isDark ? const Color(0xFF5A2F2A) : const Color(0xFFFFD4DF);
+  static Color get borderStrong =>
+      isDark ? const Color(0xFF3A4740) : const Color(0xFFE2CFC2);
+  static Color get trackSurface =>
+      isDark ? const Color(0xFF2A342E) : const Color(0xFFEDE0D4);
+  static Color get peachText =>
+      isDark ? const Color(0xFFE8A18F) : const Color(0xFF8E4C3B);
+  static Color get textFaint =>
+      isDark ? const Color(0xFF7F8C85) : const Color(0xFF8E9A92);
 }

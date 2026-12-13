@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../../core/data/default_categories.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/budget_period.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/transaction_model.dart';
 import '../../widgets/notification_bell_button.dart';
@@ -35,6 +36,18 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
   double get monthlyBudget =>
       _monthlyBudget ?? (AppFormatters.isIdr ? 5000000.0 : 1500.0);
 
+  int _salaryDay = 25;
+  bool _periodInitialized = false;
+
+  /// Penanda bulan untuk periode anggaran yang sedang berjalan.
+  DateTime _currentAnchor() {
+    final p = BudgetPeriod.current(DateTime.now(), _salaryDay);
+    return DateTime(p.start.year, p.start.month, 1);
+  }
+
+  BudgetPeriod get _period =>
+      BudgetPeriod.forMonth(selectedMonth.year, selectedMonth.month, _salaryDay);
+
   int _selectedChartTab = 0; // 0 = Donut Chart, 1 = Weekly Bar Chart
   int _touchedPieIndex = -1;
   int _touchedBarIndex = -1;
@@ -52,11 +65,17 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     try {
       final data = await DbHelper.instance.getAllTransactions();
       final budget = await DbHelper.instance.getMonthlyBudget();
+      final salary = await DbHelper.instance.getSalaryDay();
       NotificationService.instance.refreshUnreadCount();
       if (mounted) {
         setState(() {
           _allTransactions = data;
           _monthlyBudget = budget;
+          if (!_periodInitialized || salary != _salaryDay) {
+            _salaryDay = salary;
+            _periodInitialized = true;
+            _selectedMonth = _currentAnchor();
+          }
           _isLoading = false;
         });
       }
@@ -122,17 +141,17 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                         onPressed: () => Navigator.pop(ctx),
                         icon: const Icon(Icons.close_rounded, size: 20),
                         style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFFFAF1E8),
+                          backgroundColor: AppColors.cardSurface,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Tetapkan target maksimal belanja bulanan untuk menjaga stabilitas dompet FinLix Anda.',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: Color(0xFF757575),
+                      color: AppColors.textMuted,
                       height: 1.3,
                     ),
                   ),
@@ -148,17 +167,17 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                       return ChoiceChip(
                         label: Text(AppFormatters.formatCompact(amt)),
                         selected: isSelected,
-                        selectedColor: const Color(0xFFD4EFE1),
-                        backgroundColor: const Color(0xFFFAF1E8),
+                        selectedColor: AppColors.mintAccentBg,
+                        backgroundColor: AppColors.cardSurface,
                         labelStyle: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: isSelected ? const Color(0xFF006C49) : AppColors.onSurface,
+                          color: isSelected ? AppColors.primary : AppColors.onSurface,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                           side: BorderSide(
-                            color: isSelected ? const Color(0xFF006C49) : const Color(0xFFE2CFC2),
+                            color: isSelected ? AppColors.primary : AppColors.borderStrong,
                           ),
                         ),
                         onSelected: (selected) {
@@ -195,7 +214,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                           : Icon(Icons.attach_money_rounded, color: AppColors.primary),
                       labelText: 'Nominal Batas Anggaran',
                       filled: true,
-                      fillColor: const Color(0xFFFAF1E8),
+                      fillColor: AppColors.cardSurface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide(color: AppColors.borderSubtle),
@@ -228,7 +247,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                             messenger.showSnackBar(
                               SnackBar(
                                 content: Text('Batas budget bulanan berhasil diubah ke ${AppFormatters.formatCurrency(parsed)}!'),
-                                backgroundColor: const Color(0xFF006C49),
+                                backgroundColor: AppColors.primary,
                               ),
                             );
                           }
@@ -277,12 +296,10 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final curMonth = selectedMonth;
-
     // Filter transaksi berdasarkan bulan & tahun yang dipilih
-    final monthlyTransactions = _allTransactions.where((tx) {
-      return tx.date.year == curMonth.year && tx.date.month == curMonth.month;
-    }).toList();
+    final period = _period;
+    final monthlyTransactions =
+        _allTransactions.where((tx) => period.contains(tx.date)).toList();
 
     // Hitung total pengeluaran & pemasukan bulan ini
     double totalExpense = 0;
@@ -334,16 +351,16 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8F7F0),
+                      color: AppColors.mintSoft,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: const Color(0xFFCBEBD8),
+                        color: AppColors.mintSoftBorder,
                         width: 1,
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.account_balance_wallet_rounded,
-                      color: Color(0xFF006C49),
+                      color: AppColors.primary,
                       size: 20,
                     ),
                   ),
@@ -355,13 +372,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'FINLIX',
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
-                    color: Color(0xFF757575),
+                    color: AppColors.textMuted,
                   ),
                 ),
                 Text(
@@ -395,14 +412,14 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   onTap: widget.onProfileTap,
                   child: CircleAvatar(
                     radius: 19,
-                    backgroundColor: const Color(0xFFD4EFE1),
-                    child: const CircleAvatar(
+                    backgroundColor: AppColors.mintAccentBg,
+                    child: CircleAvatar(
                       radius: 17,
-                      backgroundColor: Color(0xFFFFDED4),
+                      backgroundColor: AppColors.pastelOrange,
                       child: Icon(
                         Icons.person_rounded,
                         size: 22,
-                        color: Color(0xFF8E4C3B),
+                        color: AppColors.peachText,
                       ),
                     ),
                   ),
@@ -466,15 +483,15 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE8F7F0),
+                                color: AppColors.mintSoft,
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Text(
                                 '${sortedCategoryEntries.length} ${sortedCategoryEntries.length == 1 ? "Category" : "Categories"}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF006C49),
+                                  color: AppColors.primary,
                                 ),
                               ),
                             ),
@@ -541,7 +558,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF2EB),
+        color: AppColors.cardSurfaceAlt,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: AppColors.borderSubtle,
@@ -555,20 +572,20 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'SPENDING BREAKDOWN',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
-                  color: Color(0xFF6E7A72),
+                  color: AppColors.onSurfaceVariant,
                 ),
               ),
               // Segmented Toggle Pill (Donut / Bar)
               Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0E4DA),
+                  color: AppColors.chipSurface,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
@@ -644,7 +661,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             Icon(
               icon,
               size: 14,
-              color: isSelected ? Colors.white : const Color(0xFF6E7A72),
+              color: isSelected ? Colors.white : AppColors.onSurfaceVariant,
             ),
             const SizedBox(width: 4),
             Text(
@@ -652,7 +669,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                color: isSelected ? Colors.white : const Color(0xFF6E7A72),
+                color: isSelected ? Colors.white : AppColors.onSurfaceVariant,
               ),
             ),
           ],
@@ -744,7 +761,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: activeCat?.color ?? const Color(0xFF757575),
+                      color: activeCat?.color ?? AppColors.textMuted,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -801,7 +818,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   color: isSelected ? color.withValues(alpha: 0.18) : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: isSelected ? color : const Color(0xFFE2CFC2),
+                    color: isSelected ? color : AppColors.borderStrong,
                     width: isSelected ? 1.4 : 0.8,
                   ),
                 ),
@@ -822,7 +839,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? AppColors.onSurface : const Color(0xFF6E7A72),
+                        color: isSelected ? AppColors.onSurface : AppColors.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -840,20 +857,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     required double totalExpense,
   }) {
     // Kelompokkan pengeluaran ke 5 rentang mingguan dalam sebulan
+    // Minggu dihitung dari awal periode anggaran (bukan tanggal 1 kalender).
+    final period = _period;
     final weeklyTotals = [0.0, 0.0, 0.0, 0.0, 0.0];
     for (var tx in expenseTransactions) {
-      final day = tx.date.day;
-      if (day <= 7) {
-        weeklyTotals[0] += tx.amount;
-      } else if (day <= 14) {
-        weeklyTotals[1] += tx.amount;
-      } else if (day <= 21) {
-        weeklyTotals[2] += tx.amount;
-      } else if (day <= 28) {
-        weeklyTotals[3] += tx.amount;
-      } else {
-        weeklyTotals[4] += tx.amount;
-      }
+      final txDay = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      final weekIndex = (txDay.difference(period.start).inDays ~/ 7).clamp(0, 4);
+      weeklyTotals[weekIndex] += tx.amount;
     }
 
     double maxVal = 0;
@@ -865,9 +875,18 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
       }
     }
     final maxY = maxVal > 0 ? maxVal * 1.25 : 100.0;
-    final weeklyAvg = weeklyTotals.reduce((a, b) => a + b) / 5;
+    // Bagi dengan jumlah minggu yang benar-benar ada di bulan terpilih
+    // (Februari non-kabisat hanya punya 4 minggu penuh).
+    final weeksInMonth = period.totalDays > 28 ? 5 : 4;
+    final weeklyAvg = weeklyTotals.reduce((a, b) => a + b) / weeksInMonth;
 
-    final weekLabels = ['W1\n1-7', 'W2\n8-14', 'W3\n15-21', 'W4\n22-28', 'W5\n29+'];
+    final weekLabels = List<String>.generate(5, (i) {
+      final from = period.start.add(Duration(days: i * 7));
+      if (i == 4) return 'W5\n${from.day}+';
+      final toRaw = DateTime(from.year, from.month, from.day + 6);
+      final to = toRaw.isAfter(period.lastDay) ? period.lastDay : toRaw;
+      return 'W${i + 1}\n${from.day}-${to.day}';
+    });
 
     return Column(
       children: [
@@ -928,7 +947,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected ? AppColors.primary : const Color(0xFF757575),
+                            color: isSelected ? AppColors.primary : AppColors.textMuted,
                             height: 1.15,
                           ),
                         ),
@@ -987,7 +1006,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFFE8F7F0),
+                color: AppColors.mintSoft,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -1009,10 +1028,10 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             ),
             Text(
               'Weekly Avg: ${AppFormatters.formatCurrency(weeklyAvg)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF6E7A72),
+                color: AppColors.onSurfaceVariant,
               ),
             ),
           ],
@@ -1023,7 +1042,9 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
 
   Widget _buildMonthSelectorCard() {
     final cur = selectedMonth;
-    final monthLabel = DateFormat('MMMM yyyy').format(cur);
+    final monthLabel = _salaryDay == 1
+        ? DateFormat('MMMM yyyy').format(cur)
+        : _period.label();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1049,7 +1070,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: const Color(0xFFE2CFC2),
+                  color: AppColors.borderStrong,
                   width: 1,
                 ),
               ),
@@ -1072,9 +1093,9 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.calendar_today_outlined,
-                      color: Color(0xFF006C49),
+                      color: AppColors.primary,
                       size: 16,
                     ),
                     const SizedBox(width: 8),
@@ -1109,7 +1130,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: const Color(0xFFE2CFC2),
+                  color: AppColors.borderStrong,
                   width: 1,
                 ),
               ),
@@ -1151,7 +1172,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               {'name': 'Dec', 'val': 12},
             ];
 
-            final currentNow = DateTime.now();
+            final currentNow = _currentAnchor();
 
             return Container(
               decoration: BoxDecoration(
@@ -1189,14 +1210,14 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          backgroundColor: const Color(0xFFE8F7F0),
+                          backgroundColor: AppColors.mintSoft,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         onPressed: () {
                           setState(() {
-                            _selectedMonth = DateTime.now();
+                            _selectedMonth = _currentAnchor();
                             _touchedPieIndex = -1;
                             _touchedBarIndex = -1;
                           });
@@ -1222,7 +1243,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                       color: AppColors.cardSurfaceAlt,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: const Color(0xFFE2CFC2),
+                        color: AppColors.borderStrong,
                         width: 1,
                       ),
                     ),
@@ -1294,15 +1315,15 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                               color: isSelected
                                   ? AppColors.primary
                                   : isCurrentMonth
-                                      ? const Color(0xFFE8F7F0)
-                                      : const Color(0xFFFAF2EB),
+                                      ? AppColors.mintSoft
+                                      : AppColors.cardSurfaceAlt,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: isSelected
                                     ? AppColors.primary
                                     : isCurrentMonth
                                         ? const Color(0xFF9BDBC1)
-                                        : const Color(0xFFE2CFC2),
+                                        : AppColors.borderStrong,
                                 width: isSelected ? 1.5 : 1,
                               ),
                             ),
@@ -1362,11 +1383,11 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     final double budgetPercent = budget > 0 ? ((totalExpense / budget) * 100) : 0.0;
 
     final Color statusBg = isOverBudget
-        ? const Color(0xFFFFECE5)
-        : (isNearLimit ? const Color(0xFFFEF3C7) : const Color(0xFFD4EFE1));
+        ? AppColors.peachSoft
+        : (isNearLimit ? const Color(0xFFFEF3C7) : AppColors.mintAccentBg);
     final Color statusTextColor = isOverBudget
-        ? const Color(0xFFBD382B)
-        : (isNearLimit ? const Color(0xFFB45309) : const Color(0xFF006C49));
+        ? AppColors.expense
+        : (isNearLimit ? const Color(0xFFB45309) : AppColors.primary);
     final String statusLabel = isOverBudget
         ? 'Over Budget'
         : (isNearLimit ? 'Mendekati Batas (80%+)' : 'On Track');
@@ -1391,13 +1412,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'TOTAL SPENT THIS MONTH',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
-                  color: Color(0xFF6E7A72),
+                  color: AppColors.onSurfaceVariant,
                 ),
               ),
               Row(
@@ -1435,17 +1456,17 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF0E6),
+                        color: AppColors.peachAccentBg,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: const Color(0xFFF3D5C8),
+                          color: AppColors.peachAccentBorder,
                           width: 1,
                         ),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.edit_outlined,
                         size: 14,
-                        color: Color(0xFF8E4C3B),
+                        color: AppColors.peachText,
                       ),
                     ),
                   ),
@@ -1472,10 +1493,10 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               const SizedBox(width: 6),
               Text(
                 '/ ${AppFormatters.formatCurrency(budget)} budget',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF6E7A72),
+                  color: AppColors.onSurfaceVariant,
                 ),
               ),
             ],
@@ -1488,11 +1509,11 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             child: LinearProgressIndicator(
               value: budget > 0 ? (totalExpense / budget).clamp(0.0, 1.0) : 0.0,
               minHeight: 8,
-              backgroundColor: const Color(0xFFF0E4DA),
+              backgroundColor: AppColors.chipSurface,
               valueColor: AlwaysStoppedAnimation<Color>(
                 isOverBudget
-                    ? const Color(0xFFBD382B)
-                    : (isNearLimit ? const Color(0xFFE28A3B) : const Color(0xFF006C49)),
+                    ? AppColors.expense
+                    : (isNearLimit ? const Color(0xFFE28A3B) : AppColors.primary),
               ),
             ),
           ),
@@ -1504,7 +1525,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 height: 6,
-                color: const Color(0xFFF0E4DA),
+                color: AppColors.chipSurface,
                 child: Row(
                   children: sortedCategories.map((entry) {
                     final cat = DefaultCategories.byId(entry.key);
@@ -1530,10 +1551,10 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             children: [
               Text(
                 '${budgetPercent.toStringAsFixed(1)}% anggaran terpakai',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF6E7A72),
+                  color: AppColors.onSurfaceVariant,
                 ),
               ),
               Text(
@@ -1543,7 +1564,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: remainingBudget >= 0 ? const Color(0xFF006C49) : const Color(0xFFBD382B),
+                  color: remainingBudget >= 0 ? AppColors.primary : AppColors.expense,
                 ),
               ),
             ],
@@ -1558,7 +1579,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF2EB),
+        color: AppColors.cardSurfaceAlt,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: AppColors.borderSubtle,
@@ -1572,13 +1593,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: const Color(0xFFE8F7F0),
+              color: AppColors.mintSoft,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFCBEBD8), width: 1.5),
+              border: Border.all(color: AppColors.mintSoftBorder, width: 1.5),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.query_stats_rounded,
-              color: Color(0xFF006C49),
+              color: AppColors.primary,
               size: 28,
             ),
           ),
@@ -1592,12 +1613,12 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Transactions you add with the (+) button will automatically appear here to visualize your spending trends.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
-              color: Color(0xFF757575),
+              color: AppColors.textMuted,
               height: 1.4,
             ),
           ),
@@ -1663,9 +1684,9 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: Color(0xFF757575),
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ],
@@ -1687,9 +1708,9 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   ),
                   Text(
                     ' / $total',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF757575),
+                      color: AppColors.textMuted,
                     ),
                   ),
                 ],
@@ -1704,7 +1725,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             child: LinearProgressIndicator(
               value: progress.clamp(0.0, 1.0),
               minHeight: 5,
-              backgroundColor: const Color(0xFFEDE0D4),
+              backgroundColor: AppColors.trackSurface,
               valueColor: AlwaysStoppedAnimation<Color>(progressColor),
             ),
           ),
@@ -1720,8 +1741,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
   }) {
     String insightTitle = 'Smart Insight';
     String badgeText = 'Positive';
-    Color badgeColor = const Color(0xFF006C49);
-    Color badgeBg = const Color(0xFFD4EFE1);
+    Color badgeColor = AppColors.primary;
+    Color badgeBg = AppColors.mintAccentBg;
     String insightMessage = '';
 
     if (topCategoryEntry != null) {
@@ -1808,9 +1829,9 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 const SizedBox(height: 3),
                 Text(
                   insightMessage,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: Color(0xFF6E7A72),
+                    color: AppColors.onSurfaceVariant,
                     height: 1.3,
                   ),
                 ),

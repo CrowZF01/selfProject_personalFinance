@@ -75,8 +75,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               'icon': c.icon,
               'color': c.color,
               'bgColor': _isExpense
-                  ? const Color(0xFFFFDED4)
-                  : const Color(0xFFD4EFE1),
+                  ? AppColors.pastelOrange
+                  : AppColors.mintAccentBg,
             })
         .toList();
   }
@@ -150,7 +150,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           decoration: InputDecoration(
             hintText: 'Enter description...',
             filled: true,
-            fillColor: const Color(0xFFFAF1E8),
+            fillColor: AppColors.cardSurface,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(color: AppColors.borderSubtle),
@@ -164,7 +164,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF757575))),
+            child: Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -307,7 +307,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Gagal menyimpan: $e'),
-            backgroundColor: const Color(0xFFBD382B),
+            backgroundColor: AppColors.expense,
           ),
         );
       }
@@ -343,7 +343,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: const Color(0xFFE2CFC2),
+                  color: AppColors.borderStrong,
                   width: 1,
                 ),
               ),
@@ -375,10 +375,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 margin: const EdgeInsets.only(right: 8),
                 decoration: BoxDecoration(
-                  color: isCustomDate ? const Color(0xFFE8F7F0) : const Color(0xFFFAF2EB),
+                  color: isCustomDate ? AppColors.mintSoft : AppColors.cardSurfaceAlt,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: isCustomDate ? AppColors.primary : const Color(0xFFE2CFC2),
+                    color: isCustomDate ? AppColors.primary : AppColors.borderStrong,
                     width: 1.1,
                   ),
                 ),
@@ -388,7 +388,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     Icon(
                       Icons.calendar_today_outlined,
                       size: 13,
-                      color: isCustomDate ? AppColors.primary : const Color(0xFF8E4C3B),
+                      color: isCustomDate ? AppColors.primary : AppColors.peachText,
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -410,14 +410,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             padding: const EdgeInsets.only(right: 16.0),
             child: CircleAvatar(
               radius: 17,
-              backgroundColor: const Color(0xFFD4EFE1),
-              child: const CircleAvatar(
+              backgroundColor: AppColors.mintAccentBg,
+              child: CircleAvatar(
                 radius: 15,
-                backgroundColor: Color(0xFFFFDED4),
+                backgroundColor: AppColors.pastelOrange,
                 child: Icon(
                   Icons.person_rounded,
                   size: 20,
-                  color: Color(0xFF8E4C3B),
+                  color: AppColors.peachText,
                 ),
               ),
             ),
@@ -445,7 +445,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     // Category Section Header
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: const [
+                      children: [
                         Text(
                           'Select Category',
                           style: TextStyle(
@@ -458,7 +458,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           'Horizontal scroll',
                           style: TextStyle(
                             fontSize: 11,
-                            color: Color(0xFF8E9A92),
+                            color: AppColors.textFaint,
                           ),
                         ),
                       ],
@@ -484,7 +484,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF2EB),
+        color: AppColors.cardSurfaceAlt,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: AppColors.borderSubtle,
@@ -506,7 +506,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: _isExpense ? const Color(0xFFFFDED4) : Colors.transparent,
+                  color: _isExpense ? AppColors.pastelOrange : Colors.transparent,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Row(
@@ -515,8 +515,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     Container(
                       width: 6,
                       height: 6,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF8E4C3B),
+                      decoration: BoxDecoration(
+                        color: AppColors.peachText,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -526,7 +526,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: _isExpense ? FontWeight.w700 : FontWeight.w500,
-                        color: _isExpense ? const Color(0xFF8E4C3B) : const Color(0xFF757575),
+                        color: _isExpense ? AppColors.peachText : AppColors.textMuted,
                       ),
                     ),
                   ],
@@ -548,7 +548,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: !_isExpense ? const Color(0xFFD4EFE1) : Colors.transparent,
+                  color: !_isExpense ? AppColors.mintAccentBg : Colors.transparent,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Row(
@@ -557,8 +557,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     Container(
                       width: 6,
                       height: 6,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF006C49),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -568,7 +568,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: !_isExpense ? FontWeight.w700 : FontWeight.w500,
-                        color: !_isExpense ? const Color(0xFF006C49) : const Color(0xFF757575),
+                        color: !_isExpense ? AppColors.primary : AppColors.textMuted,
                       ),
                     ),
                   ],
@@ -585,7 +585,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF2EB),
+        color: AppColors.cardSurfaceAlt,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: AppColors.borderSubtle,
@@ -604,7 +604,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     width: 6,
                     height: 6,
                     decoration: BoxDecoration(
-                      color: _isExpense ? const Color(0xFF8E4C3B) : const Color(0xFF006C49),
+                      color: _isExpense ? AppColors.peachText : AppColors.primary,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -615,7 +615,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.6,
-                      color: _isExpense ? const Color(0xFF8E4C3B) : const Color(0xFF006C49),
+                      color: _isExpense ? AppColors.peachText : AppColors.primary,
                     ),
                   ),
                 ],
@@ -658,10 +658,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             children: [
               Text(
                 '${AppFormatters.currencySymbol} ',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF006C49),
+                  color: AppColors.primary,
                 ),
               ),
               Text(
@@ -678,7 +678,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 height: 28,
                 margin: const EdgeInsets.only(left: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF006C49),
+                  color: AppColors.primary,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -696,16 +696,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: const Color(0xFFE2CFC2),
+                  color: AppColors.borderStrong,
                   width: 1,
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.edit_note_rounded,
                     size: 18,
-                    color: Color(0xFF757575),
+                    color: AppColors.textMuted,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -754,8 +754,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? (_isExpense ? const Color(0xFFFFDED4) : const Color(0xFFD4EFE1))
-                      : const Color(0xFFFAF1E8),
+                      ? (_isExpense ? AppColors.pastelOrange : AppColors.mintAccentBg)
+                      : AppColors.cardSurface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: isSelected
@@ -779,7 +779,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         fontSize: 12.5,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                         color: isSelected
-                            ? (_isExpense ? const Color(0xFF8E4C3B) : const Color(0xFF006C49))
+                            ? (_isExpense ? AppColors.peachText : AppColors.primary)
                             : AppColors.onSurface,
                       ),
                     ),
@@ -798,7 +798,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF2EB),
+        color: AppColors.cardSurfaceAlt,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: AppColors.borderSubtle,
@@ -816,8 +816,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               _buildKey('3'),
               _buildActionKey(
                 icon: Icons.backspace_outlined,
-                iconColor: const Color(0xFFBD382B),
-                bgColor: const Color(0xFFFFD4DF),
+                iconColor: AppColors.expense,
+                bgColor: AppColors.peachSoftBorder,
                 onTap: () => _onKeyPress('DEL'),
               ),
             ],
@@ -938,7 +938,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           child: Container(
             height: 46,
             decoration: BoxDecoration(
-              color: const Color(0xFFFAF1E8),
+              color: AppColors.cardSurface,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: const Color(0xFFF0DDD0),
@@ -951,7 +951,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: isAction ? const Color(0xFF8E4C3B) : AppColors.onSurface,
+                  color: isAction ? AppColors.peachText : AppColors.onSurface,
                 ),
               ),
             ),

@@ -106,7 +106,7 @@ class _NotificationBottomSheetContentState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(color: Color(0xFF6E7A72))),
+            child: Text('Batal', style: TextStyle(color: AppColors.onSurfaceVariant)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -187,10 +187,10 @@ class _NotificationBottomSheetContentState
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFECE5),
+                              color: AppColors.peachSoft,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFFF3D5C8),
+                                color: AppColors.peachAccentBorder,
                                 width: 1,
                               ),
                             ),
@@ -224,10 +224,10 @@ class _NotificationBottomSheetContentState
                   if (_notifications.isNotEmpty)
                     IconButton(
                       tooltip: 'Bersihkan Riwayat',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_sweep_outlined,
                         size: 21,
-                        color: Color(0xFF8E9A92),
+                        color: AppColors.textFaint,
                       ),
                       onPressed: _clearAll,
                     ),
@@ -235,10 +235,10 @@ class _NotificationBottomSheetContentState
                   // Close Button
                   IconButton(
                     tooltip: 'Tutup',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
                       size: 22,
-                      color: Color(0xFF757575),
+                      color: AppColors.textMuted,
                     ),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -273,10 +273,10 @@ class _NotificationBottomSheetContentState
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary : const Color(0xFFF0E4DA),
+                        color: isSelected ? AppColors.primary : AppColors.chipSurface,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : const Color(0xFFE2CFC2),
+                          color: isSelected ? AppColors.primary : AppColors.borderStrong,
                           width: 1,
                         ),
                       ),
@@ -336,8 +336,8 @@ class _NotificationBottomSheetContentState
             Container(
               width: 72,
               height: 72,
-              decoration: const BoxDecoration(
-                color: Color(0xFFD4EFE1), // Pastel mint
+              decoration: BoxDecoration(
+                color: AppColors.mintAccentBg, // Pastel mint
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -441,7 +441,7 @@ class _NotificationBottomSheetContentState
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0E4DA),
+                      color: AppColors.chipSurface,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -458,12 +458,12 @@ class _NotificationBottomSheetContentState
                   const Spacer(),
 
                   // Relative Time
-                  const Text(
+                  Text(
                     'Hari ini',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF8E9A92),
+                      color: AppColors.textFaint,
                     ),
                   ),
 

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/data/default_categories.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/budget_period.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/transaction_model.dart';
 import '../../widgets/notification_bell_button.dart';
@@ -38,10 +39,18 @@ class DashboardScreenState extends State<DashboardScreen> {
   TransactionType? _selectedTypeFilter;
   String? _selectedCategoryId;
   bool? _searchAllPeriod;
+  int _salaryDay = 25;
+  bool _periodInitialized = false;
   bool get _isSearchAllPeriod => _searchAllPeriod ?? false;
 
   DateTime get selectedDate => _selectedDate ?? DateTime.now();
   bool get isDaySpecific => _isDaySpecific ?? false;
+
+  /// Penanda bulan untuk periode anggaran yang sedang berjalan.
+  DateTime _currentAnchor() {
+    final p = BudgetPeriod.current(DateTime.now(), _salaryDay);
+    return DateTime(p.start.year, p.start.month, 1);
+  }
 
   @override
   void initState() {
@@ -63,10 +72,17 @@ class DashboardScreenState extends State<DashboardScreen> {
     setState(() => _isLoading = true);
     try {
       final data = await DbHelper.instance.getAllTransactions();
+      final salary = await DbHelper.instance.getSalaryDay();
       NotificationService.instance.refreshUnreadCount();
       if (mounted) {
         setState(() {
           _transactions = data;
+          if (!_periodInitialized || salary != _salaryDay) {
+            _salaryDay = salary;
+            _periodInitialized = true;
+            _selectedDate = _currentAnchor();
+            _isDaySpecific = false;
+          }
           _isLoading = false;
         });
       }
@@ -83,6 +99,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     _isDaySpecific ??= false;
     final curDate = selectedDate;
     final daySpecific = isDaySpecific;
+    final period = BudgetPeriod.forMonth(curDate.year, curDate.month, _salaryDay);
 
     final String query = _effectiveSearchController.text.trim().toLowerCase();
     final bool isSearching = query.isNotEmpty;
@@ -97,8 +114,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             tx.date.month == curDate.month &&
             tx.date.day == curDate.day;
       } else {
-        return tx.date.year == curDate.year &&
-            tx.date.month == curDate.month;
+        return period.contains(tx.date);
       }
     }).toList();
 
@@ -123,9 +139,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               tx.date.day == curDate.day;
           if (!matchDate) return false;
         } else {
-          final matchMonth = tx.date.year == curDate.year &&
-              tx.date.month == curDate.month;
-          if (!matchMonth) return false;
+          if (!period.contains(tx.date)) return false;
         }
       }
 
@@ -208,13 +222,13 @@ class DashboardScreenState extends State<DashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'FINLIX',
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
-                    color: Color(0xFF757575),
+                    color: AppColors.textMuted,
                   ),
                 ),
                 Text(
@@ -287,6 +301,13 @@ class DashboardScreenState extends State<DashboardScreen> {
                         income: AppFormatters.formatCurrency(totalIncome),
                         balance: AppFormatters.formatCurrency(balance),
                       ),
+                      if (!daySpecific && _salaryDay != 1) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Periode: ${period.label()}',
+                          style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                        ),
+                      ],
                       if (daySpecific) ...[
                         const SizedBox(height: 10),
                         _buildFilterActiveBanner(),
@@ -338,10 +359,10 @@ class DashboardScreenState extends State<DashboardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F7F0),
+        color: AppColors.mintSoft,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFCBEBD8),
+          color: AppColors.mintSoftBorder,
           width: 1,
         ),
       ),
@@ -376,10 +397,10 @@ class DashboardScreenState extends State<DashboardScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.cardSurface,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: const Color(0xFFCBEBD8),
+                  color: AppColors.mintSoftBorder,
                 ),
               ),
               child: Row(
@@ -425,7 +446,9 @@ class DashboardScreenState extends State<DashboardScreen> {
       titleText = 'Tidak ada transaksi pada $dateStr';
       subtitleText = 'Tidak ditemukan catatan keuangan di tanggal ini. Coba pilih tanggal atau bulan lain.';
     } else {
-      final monthStr = DateFormat('MMMM yyyy').format(curDate);
+      final monthStr = _salaryDay == 1
+          ? DateFormat('MMMM yyyy').format(curDate)
+          : BudgetPeriod.forMonth(curDate.year, curDate.month, _salaryDay).label();
       titleText = 'Tidak ada transaksi di $monthStr';
       subtitleText = 'Belum ada catatan keuangan di bulan ini. Coba pilih bulan lain atau catat transaksi baru.';
     }
@@ -447,13 +470,13 @@ class DashboardScreenState extends State<DashboardScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: isFiltering ? const Color(0xFFE8F7F0) : const Color(0xFFFFDED4),
+              color: isFiltering ? AppColors.mintSoft : AppColors.pastelOrange,
               shape: BoxShape.circle,
             ),
             child: Icon(
               isFiltering ? Icons.search_off_rounded : Icons.receipt_long_outlined,
               size: 38,
-              color: isFiltering ? AppColors.primary : const Color(0xFF8E4C3B),
+              color: isFiltering ? AppColors.primary : AppColors.peachText,
             ),
           ),
           const SizedBox(height: 16),
@@ -470,9 +493,9 @@ class DashboardScreenState extends State<DashboardScreen> {
           Text(
             subtitleText,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Color(0xFF757575),
+              color: AppColors.textMuted,
               height: 1.4,
             ),
           ),
@@ -495,13 +518,13 @@ class DashboardScreenState extends State<DashboardScreen> {
             ),
           ] else if (_transactions.isNotEmpty &&
               (daySpecific ||
-                  curDate.month != DateTime.now().month ||
-                  curDate.year != DateTime.now().year)) ...[
+                  curDate.month != _currentAnchor().month ||
+                  curDate.year != _currentAnchor().year)) ...[
             const SizedBox(height: 16),
             TextButton.icon(
               onPressed: () {
                 setState(() {
-                  _selectedDate = DateTime.now();
+                  _selectedDate = _currentAnchor();
                   _isDaySpecific = false;
                 });
               },
@@ -683,21 +706,21 @@ class DashboardScreenState extends State<DashboardScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFECE5),
+                      color: AppColors.peachSoft,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFFD4DF)),
+                      border: Border.all(color: AppColors.peachSoftBorder),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.refresh_rounded, size: 14, color: Color(0xFFBD382B)),
+                      children: [
+                        Icon(Icons.refresh_rounded, size: 14, color: AppColors.expense),
                         SizedBox(width: 4),
                         Text(
                           'Reset',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFFBD382B),
+                            color: AppColors.expense,
                           ),
                         ),
                       ],
@@ -857,7 +880,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     )
                   else
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Color(0xFF757575)),
+                      icon: Icon(Icons.close_rounded, color: AppColors.textMuted),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                 ],
@@ -1041,7 +1064,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               {'name': 'Dec', 'val': 12},
             ];
 
-            final currentNow = DateTime.now();
+            final currentNow = _currentAnchor();
 
             return Container(
               decoration: BoxDecoration(
@@ -1079,14 +1102,14 @@ class DashboardScreenState extends State<DashboardScreen> {
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          backgroundColor: const Color(0xFFE8F7F0),
+                          backgroundColor: AppColors.mintSoft,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         onPressed: () {
                           setState(() {
-                            _selectedDate = DateTime.now();
+                            _selectedDate = _currentAnchor();
                             _isDaySpecific = false;
                           });
                           Navigator.pop(bottomSheetContext);
@@ -1108,10 +1131,10 @@ class DashboardScreenState extends State<DashboardScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFAF2EB),
+                      color: AppColors.cardSurfaceAlt,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: const Color(0xFFE2CFC2),
+                        color: AppColors.borderStrong,
                         width: 1,
                       ),
                     ),
@@ -1183,15 +1206,15 @@ class DashboardScreenState extends State<DashboardScreen> {
                               color: isSelected
                                   ? AppColors.primary
                                   : isCurrentMonth
-                                      ? const Color(0xFFE8F7F0)
-                                      : const Color(0xFFFAF2EB),
+                                      ? AppColors.mintSoft
+                                      : AppColors.cardSurfaceAlt,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: isSelected
                                     ? AppColors.primary
                                     : isCurrentMonth
                                         ? const Color(0xFF9BDBC1)
-                                        : const Color(0xFFE2CFC2),
+                                        : AppColors.borderStrong,
                                 width: isSelected ? 1.5 : 1,
                               ),
                             ),
@@ -1236,8 +1259,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.onSurface,
-                      side: const BorderSide(color: Color(0xFFE2CFC2), width: 1.2),
-                      backgroundColor: const Color(0xFFFAF2EB),
+                      side: BorderSide(color: AppColors.borderStrong, width: 1.2),
+                      backgroundColor: AppColors.cardSurfaceAlt,
                       minimumSize: const Size.fromHeight(46),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -1247,7 +1270,11 @@ class DashboardScreenState extends State<DashboardScreen> {
                       Navigator.pop(bottomSheetContext);
                       final picked = await showDatePicker(
                         context: this.context,
-                        initialDate: selectedDate,
+                        initialDate: selectedDate.isBefore(DateTime(2020))
+                            ? DateTime(2020)
+                            : (selectedDate.isAfter(DateTime(2035))
+                                ? DateTime(2035)
+                                : selectedDate),
                         firstDate: DateTime(2020),
                         lastDate: DateTime(2035),
                         builder: (pickerCtx, child) {
@@ -1324,10 +1351,10 @@ class DashboardScreenState extends State<DashboardScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: daySpecific ? const Color(0xFFE8F7F0) : Colors.transparent,
+                  color: daySpecific ? AppColors.mintSoft : Colors.transparent,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: daySpecific ? AppColors.primary : const Color(0xFFE2CFC2),
+                    color: daySpecific ? AppColors.primary : AppColors.borderStrong,
                     width: 1.2,
                   ),
                 ),
@@ -1339,7 +1366,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       yearStr,
                       style: TextStyle(
                         fontSize: 9.5,
-                        color: daySpecific ? AppColors.primary : const Color(0xFF757575),
+                        color: daySpecific ? AppColors.primary : AppColors.textMuted,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1413,9 +1440,9 @@ class DashboardScreenState extends State<DashboardScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10.5,
-            color: Color(0xFF757575),
+            color: AppColors.textMuted,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -1471,11 +1498,11 @@ class DashboardScreenState extends State<DashboardScreen> {
                   RichText(
                     text: TextSpan(
                       children: [
-                        const TextSpan(
+                        TextSpan(
                           text: 'Expenses: ',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: Color(0xFF757575),
+                            color: AppColors.textMuted,
                           ),
                         ),
                         TextSpan(
@@ -1494,11 +1521,11 @@ class DashboardScreenState extends State<DashboardScreen> {
                     RichText(
                       text: TextSpan(
                         children: [
-                          const TextSpan(
+                          TextSpan(
                             text: 'Income: ',
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: Color(0xFF757575),
+                              color: AppColors.textMuted,
                             ),
                           ),
                           TextSpan(
@@ -1557,10 +1584,10 @@ class DashboardScreenState extends State<DashboardScreen> {
   Widget _buildTransactionTile(TransactionModel tx) {
     final cat = DefaultCategories.byId(tx.categoryId);
     final icon = cat?.icon ?? Icons.category_rounded;
-    final iconColor = cat?.color ?? const Color(0xFF8E4C3B);
+    final iconColor = cat?.color ?? AppColors.peachText;
     final iconBgColor = (cat != null)
         ? cat.color.withValues(alpha: 0.18)
-        : const Color(0xFFFFDED4);
+        : AppColors.pastelOrange;
     final bool isExpense = tx.type == TransactionType.expense;
 
     final formattedAmt = (isExpense ? '-' : '+') + AppFormatters.formatCurrency(tx.amount);
@@ -1572,15 +1599,20 @@ class DashboardScreenState extends State<DashboardScreen> {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFD4DF),
+          color: AppColors.peachSoftBorder,
           borderRadius: BorderRadius.circular(22),
         ),
-        child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFBD382B)),
+        child: Icon(Icons.delete_outline_rounded, color: AppColors.expense),
       ),
       onDismissed: (_) async {
+        // Keluarkan item dari list secara sinkron agar widget Dismissible
+        // tidak tertinggal di tree sebelum proses hapus database selesai.
+        setState(() {
+          _transactions = _transactions.where((t) => !identical(t, tx)).toList();
+        });
         if (tx.id != null) {
           await DbHelper.instance.deleteTransaction(tx.id!);
-          loadData();
+          if (mounted) loadData();
           NotificationService.instance.refreshUnreadCount();
         }
       },
@@ -1625,9 +1657,9 @@ class DashboardScreenState extends State<DashboardScreen> {
                       if (tx.note != null && tx.note!.isNotEmpty && tx.note != tx.title)
                         Text(
                           tx.note!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Color(0xFF8E9A92),
+                            color: AppColors.textFaint,
                           ),
                         ),
                     ],
@@ -1654,10 +1686,10 @@ class DashboardScreenState extends State<DashboardScreen> {
   void _showTransactionDetailModal(TransactionModel tx) {
     final cat = DefaultCategories.byId(tx.categoryId);
     final icon = cat?.icon ?? Icons.category_rounded;
-    final iconColor = cat?.color ?? const Color(0xFF8E4C3B);
+    final iconColor = cat?.color ?? AppColors.peachText;
     final iconBgColor = (cat != null)
         ? cat.color.withValues(alpha: 0.18)
-        : const Color(0xFFFFDED4);
+        : AppColors.pastelOrange;
     final bool isExpense = tx.type == TransactionType.expense;
     final formattedAmt = (isExpense ? '-' : '+') + AppFormatters.formatCurrency(tx.amount);
     final dateFormatted = DateFormat('EEEE, d MMMM yyyy • HH:mm').format(tx.date);
@@ -1715,9 +1747,9 @@ class DashboardScreenState extends State<DashboardScreen> {
                         const SizedBox(height: 2),
                         Text(
                           cat?.name ?? 'Umum',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: Color(0xFF757575),
+                            color: AppColors.textMuted,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -1727,7 +1759,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: isExpense ? const Color(0xFFFFECE5) : const Color(0xFFE8F7F0),
+                      color: isExpense ? AppColors.peachSoft : AppColors.mintSoft,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -1853,8 +1885,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(width: 10),
                   IconButton.filledTonal(
                     style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFFFECE5),
-                      foregroundColor: const Color(0xFFBD382B),
+                      backgroundColor: AppColors.peachSoft,
+                      foregroundColor: AppColors.expense,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -1890,11 +1922,11 @@ class DashboardScreenState extends State<DashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: Color(0xFF757575))),
+            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFBD382B),
+              backgroundColor: AppColors.expense,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {
@@ -1905,9 +1937,9 @@ class DashboardScreenState extends State<DashboardScreen> {
                 NotificationService.instance.refreshUnreadCount();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
+                    SnackBar(
                       content: Text('Transaksi berhasil dihapus'),
-                      backgroundColor: Color(0xFFBD382B),
+                      backgroundColor: AppColors.expense,
                     ),
                   );
                 }

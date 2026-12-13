@@ -147,6 +147,32 @@ class DbHelper {
     );
   }
 
+  /// Top-up pot sekaligus mencatat pengeluaran bertipe "Savings" agar saldo
+  /// di Home ikut berkurang. Keduanya dijalankan dalam satu transaksi database.
+  Future<void> topUpSavingsGoalAndRecord(int id, double amount) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      final goals = await txn.query('savings_goals', where: 'id = ?', whereArgs: [id]);
+      if (goals.isEmpty) return;
+      final current = (goals.first['current_amount'] as num).toDouble();
+      final title = goals.first['title'] as String;
+      await txn.update(
+        'savings_goals',
+        {'current_amount': current + amount},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await txn.insert('transactions', {
+        'title': 'Top-up: $title',
+        'amount': amount,
+        'type': 'expense',
+        'category_id': 'cat_savings',
+        'date': DateTime.now().toIso8601String(),
+        'note': 'Top-up kantong tabungan',
+      });
+    });
+  }
+
   Future<void> seedDefaultSavingsGoalsIfEmpty() async {
     final db = await instance.database;
     final count = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM savings_goals'));
@@ -229,6 +255,52 @@ class DbHelper {
     } catch (e) {
       debugPrint('DbHelper setSetting error: $e');
     }
+  }
+
+  /// Tanggal gajian (awal periode anggaran), 1..31. Default 25.
+  Future<int> getSalaryDay() async {
+    final v = int.tryParse(await getSetting('salary_day') ?? '');
+    if (v == null || v < 1 || v > 31) return 25;
+    return v;
+  }
+
+  /// Kurs 1 USD = X IDR yang dipakai saat konversi mata uang.
+  Future<double> getUsdIdrRate() async {
+    final v = double.tryParse(await getSetting('usd_idr_rate') ?? '');
+    return (v != null && v > 0) ? v : 16000.0;
+  }
+
+  Future<void> setUsdIdrRate(double rate) async {
+    await setSetting('usd_idr_rate', rate.toString());
+  }
+
+  /// Mengalikan seluruh nominal (transaksi, pot tabungan, anggaran bulanan)
+  /// dengan [factor] lalu membulatkan ke [decimals] angka desimal.
+  Future<void> convertAllAmounts(double factor, int decimals) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.rawUpdate(
+        'UPDATE transactions SET amount = ROUND(amount * ?, ?)',
+        [factor, decimals],
+      );
+      await txn.rawUpdate(
+        'UPDATE savings_goals SET target_amount = ROUND(target_amount * ?, ?), '
+        'current_amount = ROUND(current_amount * ?, ?)',
+        [factor, decimals, factor, decimals],
+      );
+      final rows = await txn.query('settings', where: 'key = ?', whereArgs: ['monthly_budget']);
+      if (rows.isNotEmpty) {
+        final old = double.tryParse(rows.first['value'] as String);
+        if (old != null) {
+          final converted = double.parse((old * factor).toStringAsFixed(decimals));
+          await txn.insert(
+            'settings',
+            {'key': 'monthly_budget', 'value': converted.toString()},
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
+    });
   }
 
   Future<double> getMonthlyBudget() async {

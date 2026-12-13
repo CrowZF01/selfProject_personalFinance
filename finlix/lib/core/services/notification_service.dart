@@ -4,6 +4,7 @@ import '../../models/transaction_model.dart';
 import '../data/default_categories.dart';
 import '../database/db_helper.dart';
 import '../theme/app_colors.dart';
+import '../utils/budget_period.dart';
 import '../utils/formatters.dart';
 
 class NotificationService {
@@ -47,9 +48,11 @@ class NotificationService {
       final List<NotificationItem> items = [];
 
       // 1. Filter current month transactions
-      final monthTransactions = transactions.where((t) {
-        return t.date.year == now.year && t.date.month == now.month;
-      }).toList();
+      final salaryDay = int.tryParse(profile['salary_day'] ?? '25') ?? 25;
+      final period = BudgetPeriod.current(now, salaryDay);
+      final periodKey = '${period.start.year}_${period.start.month}';
+      final monthTransactions =
+          transactions.where((t) => period.contains(t.date)).toList();
 
       final totalMonthExpenses = monthTransactions
           .where((t) => t.type == TransactionType.expense)
@@ -64,7 +67,7 @@ class NotificationService {
         final ratio = totalMonthExpenses / monthlyBudget;
 
         if (ratio >= 1.0) {
-          final id = 'budget_over_${now.year}_${now.month}';
+          final id = 'budget_over_$periodKey';
           items.add(NotificationItem(
             id: id,
             title: 'Anggaran Terlampaui! 🚨',
@@ -80,7 +83,7 @@ class NotificationService {
             categoryTag: 'Anggaran',
           ));
         } else if (ratio >= 0.8) {
-          final id = 'budget_near_${now.year}_${now.month}';
+          final id = 'budget_near_$periodKey';
           final sisa = monthlyBudget - totalMonthExpenses;
           items.add(NotificationItem(
             id: id,
@@ -126,13 +129,13 @@ class NotificationService {
             backgroundColor: const Color(0xFFD4EFE1),
             categoryTag: 'Tabungan',
           ));
-        } else if (progress >= 0.5) {
+        } else if (progress >= 50) {
           final id = 'pot_half_$goalId';
           items.add(NotificationItem(
             id: id,
             title: 'Milestone 50%+ Tabungan 🎯',
             message:
-                'Target "$title" sudah terkumpul ${(progress * 100).toStringAsFixed(0)}% (${AppFormatters.formatCurrency(current)}). Selangkah lagi menuju impianmu!',
+                'Target "$title" sudah terkumpul ${progress.toStringAsFixed(0)}% (${AppFormatters.formatCurrency(current)}). Selangkah lagi menuju impianmu!',
             type: NotificationType.potMilestone,
             timestamp: now,
             actionTab: 2, // Pots
@@ -148,8 +151,10 @@ class NotificationService {
       // ----------------------------------------------------
       // C. PAYDAY REMINDER
       // ----------------------------------------------------
-      final salaryDay = int.tryParse(profile['salary_day'] ?? '25') ?? 25;
-      if (now.day == salaryDay) {
+      final lastDayOfMonth = DateTime(now.year, now.month + 1, 0).day;
+      final effectiveSalaryDay =
+          salaryDay > lastDayOfMonth ? lastDayOfMonth : salaryDay;
+      if (now.day == effectiveSalaryDay) {
         final id = 'payday_today_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
@@ -165,7 +170,8 @@ class NotificationService {
           backgroundColor: const Color(0xFFD4EFE1),
           categoryTag: 'Pengingat',
         ));
-      } else if (now.day == salaryDay - 1 || (salaryDay == 1 && now.day >= 28)) {
+      } else if (now.day == effectiveSalaryDay - 1 ||
+          (salaryDay == 1 && now.day == lastDayOfMonth)) {
         final id = 'payday_eve_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
@@ -238,7 +244,7 @@ class NotificationService {
           final catName = catModel?.name ?? 'Pengeluaran';
           final percent = (topAmount / totalMonthExpenses * 100).toStringAsFixed(0);
 
-          final id = 'top_cat_${now.year}_${now.month}';
+          final id = 'top_cat_$periodKey';
           items.add(NotificationItem(
             id: id,
             title: 'Wawasan Pengeluaran Terbesar 💡',

@@ -92,16 +92,16 @@ class SavingsScreenState extends State<SavingsScreen> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8F7F0),
+                      color: AppColors.mintSoft,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: const Color(0xFFCBEBD8),
+                        color: AppColors.mintSoftBorder,
                         width: 1,
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.account_balance_wallet_rounded,
-                      color: Color(0xFF006C49),
+                      color: AppColors.primary,
                       size: 20,
                     ),
                   ),
@@ -113,13 +113,13 @@ class SavingsScreenState extends State<SavingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'FINLIX',
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
-                    color: Color(0xFF757575),
+                    color: AppColors.textMuted,
                   ),
                 ),
                 Text(
@@ -153,14 +153,14 @@ class SavingsScreenState extends State<SavingsScreen> {
                   onTap: widget.onProfileTap,
                   child: CircleAvatar(
                     radius: 19,
-                    backgroundColor: const Color(0xFFD4EFE1),
-                    child: const CircleAvatar(
+                    backgroundColor: AppColors.mintAccentBg,
+                    child: CircleAvatar(
                       radius: 17,
-                      backgroundColor: Color(0xFFFFDED4),
+                      backgroundColor: AppColors.pastelOrange,
                       child: Icon(
                         Icons.person_rounded,
                         size: 22,
-                        color: Color(0xFF8E4C3B),
+                        color: AppColors.peachText,
                       ),
                     ),
                   ),
@@ -226,7 +226,7 @@ class SavingsScreenState extends State<SavingsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF2EB),
+        color: AppColors.cardSurfaceAlt,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: AppColors.borderSubtle,
@@ -242,28 +242,28 @@ class SavingsScreenState extends State<SavingsScreen> {
             children: [
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'TOTAL SAVINGS',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.6,
-                      color: Color(0xFF8E4C3B),
+                      color: AppColors.peachText,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD4EFE1),
+                      color: AppColors.mintAccentBg,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '${_goals.length} ${_goals.length == 1 ? "Pot" : "Pots"}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF006C49),
+                        color: AppColors.primary,
                       ),
                     ),
                   ),
@@ -281,7 +281,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF006C49).withValues(alpha: 0.15),
+                        color: AppColors.primary.withValues(alpha: 0.15),
                         blurRadius: 4,
                         offset: const Offset(0, 2),
                       ),
@@ -331,20 +331,20 @@ class SavingsScreenState extends State<SavingsScreen> {
               if (!AppFormatters.isIdr)
                 Text(
                   '.${(totalSaved % 1 * 100).toInt().toString().padLeft(2, '0')}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF757575),
+                    color: AppColors.textMuted,
                   ),
                 ),
               const SizedBox(width: 10),
               if (totalTarget > 0)
                 Text(
                   '${(overallProgress * 100).toStringAsFixed(0)}% of goal',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF006C49),
+                    color: AppColors.primary,
                   ),
                 ),
             ],
@@ -357,7 +357,7 @@ class SavingsScreenState extends State<SavingsScreen> {
             child: LinearProgressIndicator(
               value: overallProgress,
               minHeight: 7,
-              backgroundColor: const Color(0xFFEDE0D4),
+              backgroundColor: AppColors.trackSurface,
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
           ),
@@ -369,10 +369,10 @@ class SavingsScreenState extends State<SavingsScreen> {
             children: [
               Text(
                 'Target: ${AppFormatters.formatCurrency(totalTarget)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF6E7A72),
+                  color: AppColors.onSurfaceVariant,
                 ),
               ),
               Text(
@@ -382,7 +382,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: totalTarget > totalSaved ? const Color(0xFF8E4C3B) : const Color(0xFF006C49),
+                  color: totalTarget > totalSaved ? AppColors.peachText : AppColors.primary,
                 ),
               ),
             ],
@@ -396,7 +396,7 @@ class SavingsScreenState extends State<SavingsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF2EB),
+        color: AppColors.cardSurfaceAlt,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: AppColors.borderSubtle,
@@ -413,9 +413,9 @@ class SavingsScreenState extends State<SavingsScreen> {
               color: Color(0xFFFFE5D9),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.sync_rounded,
-              color: Color(0xFF8E4C3B),
+              color: AppColors.peachText,
               size: 20,
             ),
           ),
@@ -435,11 +435,11 @@ class SavingsScreenState extends State<SavingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                const Text(
+                Text(
                   'Spare change auto-saved on every purchase',
                   style: TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF8E4C3B),
+                    color: AppColors.peachText,
                   ),
                 ),
               ],
@@ -459,7 +459,7 @@ class SavingsScreenState extends State<SavingsScreen> {
               height: 28,
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: _isRoundUpsEnabled ? const Color(0xFF7ED9AC) : const Color(0xFFE2CFC2),
+                color: _isRoundUpsEnabled ? const Color(0xFF7ED9AC) : AppColors.borderStrong,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Align(
@@ -472,10 +472,10 @@ class SavingsScreenState extends State<SavingsScreen> {
                     shape: BoxShape.circle,
                   ),
                   child: _isRoundUpsEnabled
-                      ? const Icon(
+                      ? Icon(
                           Icons.check_rounded,
                           size: 14,
-                          color: Color(0xFF006C49),
+                          color: AppColors.primary,
                         )
                       : null,
                 ),
@@ -504,10 +504,10 @@ class SavingsScreenState extends State<SavingsScreen> {
               ),
               TextSpan(
                 text: '(${_goals.length})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF8E4C3B),
+                  color: AppColors.peachText,
                 ),
               ),
             ],
@@ -515,18 +515,18 @@ class SavingsScreenState extends State<SavingsScreen> {
         ),
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.flag_outlined,
               size: 14,
-              color: Color(0xFF8E4C3B),
+              color: AppColors.peachText,
             ),
             const SizedBox(width: 4),
             Text(
               'Target: ${_formatCompact(totalTarget)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF8E4C3B),
+                color: AppColors.peachText,
               ),
             ),
           ],
@@ -540,7 +540,7 @@ class SavingsScreenState extends State<SavingsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF2EB),
+        color: AppColors.cardSurfaceAlt,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: AppColors.borderSubtle,
@@ -554,13 +554,13 @@ class SavingsScreenState extends State<SavingsScreen> {
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: const Color(0xFFE8F7F0),
+              color: AppColors.mintSoft,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFCBEBD8), width: 1.5),
+              border: Border.all(color: AppColors.mintSoftBorder, width: 1.5),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.savings_rounded,
-              color: Color(0xFF006C49),
+              color: AppColors.primary,
               size: 28,
             ),
           ),
@@ -574,12 +574,12 @@ class SavingsScreenState extends State<SavingsScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Start saving for your dreams! Create separate pots for emergencies, travel, gadgets, or personal goals.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
-              color: Color(0xFF757575),
+              color: AppColors.textMuted,
               height: 1.4,
             ),
           ),
@@ -641,19 +641,19 @@ class SavingsScreenState extends State<SavingsScreen> {
 
     // Menentukan tema warna berdasarkan completion & index
     final Color progressColor = isCompleted
-        ? const Color(0xFF006C49)
-        : (percent >= 70 ? const Color(0xFF006C49) : const Color(0xFF8E4C3B));
+        ? AppColors.primary
+        : (percent >= 70 ? AppColors.primary : AppColors.peachText);
 
     final Color borderColor = isCompleted
         ? const Color(0xFF7ED9AC)
-        : (percent >= 70 ? const Color(0xFFD4EFE1) : const Color(0xFFF2DDD0));
+        : (percent >= 70 ? AppColors.mintAccentBg : const Color(0xFFF2DDD0));
 
     final Color badgeBg = isCompleted
-        ? const Color(0xFFD4EFE1)
+        ? AppColors.mintAccentBg
         : (percent >= 70 ? const Color(0xFFE0E7FE) : const Color(0xFFFFE4D6));
 
     final Color badgeText = isCompleted
-        ? const Color(0xFF006C49)
+        ? AppColors.primary
         : (percent >= 70 ? const Color(0xFF4338CA) : const Color(0xFFC2410C));
 
     String targetDateText = 'No date';
@@ -667,7 +667,7 @@ class SavingsScreenState extends State<SavingsScreen> {
       child: Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: const Color(0xFFFAF1E8),
+          color: AppColors.cardSurface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: borderColor,
@@ -693,8 +693,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                   height: 38,
                   decoration: BoxDecoration(
                     color: isCompleted
-                        ? const Color(0xFFD4EFE1)
-                        : const Color(0xFFFFECE5),
+                        ? AppColors.mintAccentBg
+                        : AppColors.peachSoft,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   alignment: Alignment.center,
@@ -755,7 +755,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: isCompleted ? const Color(0xFF006C49) : const Color(0xFF757575),
+                      color: isCompleted ? AppColors.primary : AppColors.textMuted,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -770,7 +770,7 @@ class SavingsScreenState extends State<SavingsScreen> {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 5,
-                backgroundColor: const Color(0xFFEDE0D4),
+                backgroundColor: AppColors.trackSurface,
                 valueColor: AlwaysStoppedAnimation<Color>(progressColor),
               ),
             ),
@@ -785,22 +785,22 @@ class SavingsScreenState extends State<SavingsScreen> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: isCompleted ? FontWeight.w700 : FontWeight.w500,
-                    color: isCompleted ? const Color(0xFF006C49) : const Color(0xFF757575),
+                    color: isCompleted ? AppColors.primary : AppColors.textMuted,
                   ),
                 ),
                 if (isCompleted)
-                  const Icon(
+                  Icon(
                     Icons.check_circle_outline_rounded,
                     size: 15,
-                    color: Color(0xFF006C49),
+                    color: AppColors.primary,
                   )
                 else
                   Text(
                     targetDateText,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF8E4C3B),
+                      color: AppColors.peachText,
                     ),
                   ),
               ],
@@ -845,7 +845,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8F7F0),
+                      color: AppColors.mintSoft,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     alignment: Alignment.center,
@@ -870,9 +870,9 @@ class SavingsScreenState extends State<SavingsScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '${AppFormatters.formatCurrency(goal.currentAmount)} of ${AppFormatters.formatCurrency(goal.targetAmount)} (${goal.progressPercent.toStringAsFixed(1)}%)',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: Color(0xFF757575),
+                            color: AppColors.textMuted,
                           ),
                         ),
                       ],
@@ -913,7 +913,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                   // Edit Button
                   IconButton.filledTonal(
                     style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFE8F7F0),
+                      backgroundColor: AppColors.mintSoft,
                       foregroundColor: AppColors.primary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -932,8 +932,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                   // Delete Button
                   IconButton.filledTonal(
                     style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFFFECE5),
-                      foregroundColor: const Color(0xFFBD382B),
+                      backgroundColor: AppColors.peachSoft,
+                      foregroundColor: AppColors.expense,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -1011,9 +1011,9 @@ class SavingsScreenState extends State<SavingsScreen> {
                     const SizedBox(height: 6),
                     Text(
                       'Sisa target: ${AppFormatters.formatCurrency(goal.remainingAmount)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF757575),
+                        color: AppColors.textMuted,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -1031,8 +1031,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                               color: AppColors.primary,
                             ),
                           ),
-                          backgroundColor: const Color(0xFFE8F7F0),
-                          side: const BorderSide(color: Color(0xFFCBEBD8)),
+                          backgroundColor: AppColors.mintSoft,
+                          side: BorderSide(color: AppColors.mintSoftBorder),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           onPressed: () {
                             setModalState(() {
@@ -1069,14 +1069,14 @@ class SavingsScreenState extends State<SavingsScreen> {
                           : Icon(Icons.attach_money_rounded, color: AppColors.primary),
                         hintText: '0.00',
                         filled: true,
-                        fillColor: const Color(0xFFFAF2EB),
+                        fillColor: AppColors.cardSurfaceAlt,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE2CFC2)),
+                          borderSide: BorderSide(color: AppColors.borderStrong),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFE2CFC2)),
+                          borderSide: BorderSide(color: AppColors.borderStrong),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -1110,7 +1110,7 @@ class SavingsScreenState extends State<SavingsScreen> {
 
                           final messenger = ScaffoldMessenger.of(context);
                           if (goal.id != null) {
-                            await DbHelper.instance.topUpSavingsGoal(goal.id!, amount);
+                            await DbHelper.instance.topUpSavingsGoalAndRecord(goal.id!, amount);
                             await loadData();
                           }
                           if (ctx.mounted) {
@@ -1120,7 +1120,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                             messenger.showSnackBar(
                               SnackBar(
                                 content: Text('Berhasil menambah ${AppFormatters.formatCurrency(amount)} ke ${goal.title}!'),
-                                backgroundColor: const Color(0xFF006C49),
+                                backgroundColor: AppColors.primary,
                               ),
                             );
                           }
@@ -1155,16 +1155,16 @@ class SavingsScreenState extends State<SavingsScreen> {
           ),
           content: Text(
             'Apakah Anda yakin ingin menghapus pot tabungan "${goal.title}"? Tindakan ini tidak dapat dibatalkan.',
-            style: const TextStyle(color: Color(0xFF757575), fontSize: 13),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Batal', style: TextStyle(color: Color(0xFF757575))),
+              child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFBD382B),
+                backgroundColor: AppColors.expense,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -1269,7 +1269,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, color: Color(0xFF757575)),
+                          icon: Icon(Icons.close_rounded, color: AppColors.textMuted),
                           onPressed: () => Navigator.pop(bottomSheetContext),
                         ),
                       ],
@@ -1277,13 +1277,13 @@ class SavingsScreenState extends State<SavingsScreen> {
                     const SizedBox(height: 12),
 
                     // Emoji Selector
-                    const Text(
+                    Text(
                       'PILIH EMOJI / IKON',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
-                        color: Color(0xFF6E7A72),
+                        color: AppColors.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1308,10 +1308,10 @@ class SavingsScreenState extends State<SavingsScreen> {
                               width: 44,
                               height: 44,
                               decoration: BoxDecoration(
-                                color: isSelected ? const Color(0xFFE8F7F0) : const Color(0xFFFAF2EB),
+                                color: isSelected ? AppColors.mintSoft : AppColors.cardSurfaceAlt,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: isSelected ? AppColors.primary : const Color(0xFFE2CFC2),
+                                  color: isSelected ? AppColors.primary : AppColors.borderStrong,
                                   width: isSelected ? 1.8 : 1,
                                 ),
                               ),
@@ -1334,14 +1334,14 @@ class SavingsScreenState extends State<SavingsScreen> {
                         labelText: 'Nama Tabungan / Impian',
                         hintText: 'mis. Liburan ke Bali, MacBook Pro',
                         filled: true,
-                        fillColor: const Color(0xFFFAF2EB),
+                        fillColor: AppColors.cardSurfaceAlt,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2CFC2)),
+                          borderSide: BorderSide(color: AppColors.borderStrong),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2CFC2)),
+                          borderSide: BorderSide(color: AppColors.borderStrong),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -1362,14 +1362,14 @@ class SavingsScreenState extends State<SavingsScreen> {
                               labelText: AppFormatters.isIdr ? 'Target Total (Rp)' : 'Target Total (\$)',
                               hintText: AppFormatters.isIdr ? '1000000' : '500.00',
                               filled: true,
-                              fillColor: const Color(0xFFFAF2EB),
+                              fillColor: AppColors.cardSurfaceAlt,
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: Color(0xFFE2CFC2)),
+                                borderSide: BorderSide(color: AppColors.borderStrong),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: Color(0xFFE2CFC2)),
+                                borderSide: BorderSide(color: AppColors.borderStrong),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -1389,14 +1389,14 @@ class SavingsScreenState extends State<SavingsScreen> {
                                   : (AppFormatters.isIdr ? 'Saldo Awal (Rp)' : 'Saldo Awal (\$)'),
                               hintText: AppFormatters.isIdr ? '0' : '0.00',
                               filled: true,
-                              fillColor: const Color(0xFFFAF2EB),
+                              fillColor: AppColors.cardSurfaceAlt,
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: Color(0xFFE2CFC2)),
+                                borderSide: BorderSide(color: AppColors.borderStrong),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: Color(0xFFE2CFC2)),
+                                borderSide: BorderSide(color: AppColors.borderStrong),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -1432,9 +1432,9 @@ class SavingsScreenState extends State<SavingsScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFAF2EB),
+                          color: AppColors.cardSurfaceAlt,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE2CFC2)),
+                          border: Border.all(color: AppColors.borderStrong),
                         ),
                         child: Row(
                           children: [
@@ -1447,7 +1447,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                                     : 'Pilih Target Tanggal (Opsional)',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: selectedDate != null ? AppColors.onSurface : const Color(0xFF757575),
+                                  color: selectedDate != null ? AppColors.onSurface : AppColors.textMuted,
                                   fontWeight: selectedDate != null ? FontWeight.w600 : FontWeight.w400,
                                 ),
                               ),
@@ -1502,7 +1502,10 @@ class SavingsScreenState extends State<SavingsScreen> {
                           final messenger = ScaffoldMessenger.of(context);
 
                           if (isEditing) {
-                            final updatedGoal = existingGoal.copyWith(
+                            // Konstruktor langsung (bukan copyWith) agar tanggal target
+                            // bisa dikosongkan (null) oleh pengguna.
+                            final updatedGoal = SavingsGoalModel(
+                              id: existingGoal.id,
                               title: title,
                               targetAmount: target,
                               currentAmount: initial,
@@ -1520,7 +1523,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                               messenger.showSnackBar(
                                 SnackBar(
                                   content: Text('Pot "$title" berhasil diperbarui!'),
-                                  backgroundColor: const Color(0xFF006C49),
+                                  backgroundColor: AppColors.primary,
                                 ),
                               );
                             }
@@ -1544,7 +1547,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                               messenger.showSnackBar(
                                 SnackBar(
                                   content: Text('Pot "$title" berhasil dibuat!'),
-                                  backgroundColor: const Color(0xFF006C49),
+                                  backgroundColor: AppColors.primary,
                                 ),
                               );
                             }

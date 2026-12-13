@@ -53,6 +53,13 @@ class DefaultCategories {
       icon: Icons.movie_rounded,
       color: Color(0xFF1E40AF), // deep blue
     ),
+    // Dipakai otomatis oleh top-up kantong tabungan.
+    CategoryModel(
+      id: 'cat_savings',
+      name: 'Savings',
+      icon: Icons.savings_rounded,
+      color: Color(0xFF59579A), // purple
+    ),
   ];
 
   // Daftar kategori pemasukan (income).
