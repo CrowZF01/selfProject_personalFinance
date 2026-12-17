@@ -2,6 +2,18 @@ import 'package:flutter/material.dart';
 import '../database/db_helper.dart';
 import 'app_colors.dart';
 
+/// Transisi halaman: memudar sambil sedikit bergeser (Material 3), dipakai di semua platform.
+const PageTransitionsTheme _pageTransitions = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
+  },
+);
+
 class AppTheme {
   static final ValueNotifier<String> themeNotifier =
       ValueNotifier<String>('warm_peach');
@@ -26,6 +38,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      pageTransitionsTheme: _pageTransitions,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme(
         brightness: Brightness.light,
@@ -72,6 +85,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      pageTransitionsTheme: _pageTransitions,
       scaffoldBackgroundColor: const Color(0xFF131715),
       colorScheme: const ColorScheme(
         brightness: Brightness.dark,

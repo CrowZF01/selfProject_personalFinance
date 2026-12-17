@@ -33,6 +33,7 @@ class NotificationService {
         DbHelper.instance.getUserProfile(),
         DbHelper.instance.getSetting('read_notifications'),
         DbHelper.instance.getSetting('cleared_notifications'),
+        DbHelper.instance.getSetting('last_backup_at'),
       ]);
 
       final transactions = results[0] as List<TransactionModel>;
@@ -41,6 +42,7 @@ class NotificationService {
       final profile = results[3] as Map<String, String>;
       final readStr = (results[4] as String?) ?? '';
       final clearedStr = (results[5] as String?) ?? '';
+      final lastBackupAt = DateTime.tryParse((results[6] as String?) ?? '');
 
       final readIds = readStr.split(',').where((s) => s.isNotEmpty).toSet();
       final clearedIds = clearedStr.split(',').where((s) => s.isNotEmpty).toSet();
@@ -260,6 +262,31 @@ class NotificationService {
             categoryTag: 'Wawasan',
           ));
         }
+      }
+
+      // ----------------------------------------------------
+      // F. BACKUP REMINDER (belum pernah / > 7 hari)
+      // ----------------------------------------------------
+      final daysSinceBackup =
+          lastBackupAt == null ? null : now.difference(lastBackupAt).inDays;
+      if (transactions.isNotEmpty &&
+          (daysSinceBackup == null || daysSinceBackup >= 7)) {
+        final id = 'backup_reminder_${now.year}_${now.month}_${now.day}';
+        items.add(NotificationItem(
+          id: id,
+          title: 'Saatnya Backup Data 💾',
+          message: daysSinceBackup == null
+              ? 'Kamu belum pernah menyimpan backup. Simpan file backup agar catatan keuangan tetap aman bila HP rusak atau hilang.'
+              : 'Backup terakhir $daysSinceBackup hari lalu. Simpan backup baru agar catatan terbaru ikut aman.',
+          type: NotificationType.dailyReminder,
+          timestamp: now,
+          actionTab: 3, // Profile
+          actionLabel: 'Buka Profil',
+          icon: Icons.save_alt_rounded,
+          iconColor: const Color(0xFF59579A),
+          backgroundColor: const Color(0xFFE4E0FF),
+          categoryTag: 'Pengingat',
+        ));
       }
 
       // ----------------------------------------------------

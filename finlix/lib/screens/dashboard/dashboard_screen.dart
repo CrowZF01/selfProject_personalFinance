@@ -6,9 +6,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/budget_period.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/transaction_model.dart';
+import '../../widgets/animated_amount.dart';
+import '../../widgets/fade_in_slide.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
 import '../transactions/add_transaction_screen.dart';
+import '../wallets/wallets_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   final VoidCallback? onHomeTap;
@@ -28,7 +31,17 @@ class DashboardScreen extends StatefulWidget {
 
 class DashboardScreenState extends State<DashboardScreen> {
   List<TransactionModel> _transactions = [];
+  double _totalBalance = 0;
+  int _accountCount = 1;
+  Map<int, String> _accountNames = {};
+
+  /// Nama dompet untuk label transaksi; kosong bila hanya punya satu dompet.
+  String? _walletLabel(TransactionModel tx) {
+    if (_accountNames.length < 2) return null;
+    return _accountNames[tx.accountId];
+  }
   bool _isLoading = true;
+  bool _hasLoaded = false;
   DateTime? _selectedDate;
   bool? _isDaySpecific;
 
@@ -69,20 +82,27 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> loadData() async {
-    setState(() => _isLoading = true);
+    // Spinner hanya pada pemuatan pertama; setelahnya angka berubah dengan animasi.
+    if (!_hasLoaded) setState(() => _isLoading = true);
     try {
       final data = await DbHelper.instance.getAllTransactions();
       final salary = await DbHelper.instance.getSalaryDay();
+      final balances = await DbHelper.instance.getAccountBalances();
+      final accounts = await DbHelper.instance.getAccounts();
       NotificationService.instance.refreshUnreadCount();
       if (mounted) {
         setState(() {
           _transactions = data;
+          _totalBalance = balances.values.fold(0.0, (a, b) => a + b);
+          _accountCount = balances.length;
+          _accountNames = {for (final a in accounts) a.id!: a.name};
           if (!_periodInitialized || salary != _salaryDay) {
             _salaryDay = salary;
             _periodInitialized = true;
             _selectedDate = _currentAnchor();
             _isDaySpecific = false;
           }
+          _hasLoaded = true;
           _isLoading = false;
         });
       }
@@ -168,6 +188,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     }).toList();
 
     // Group transactions by Date String (e.g. '16 Sept Wednesday')
+    int sectionCounter = 0;
     final Map<String, List<TransactionModel>> grouped = {};
     for (var tx in filteredTransactions) {
       final dateKey = (tx.date.year == DateTime.now().year)
@@ -295,11 +316,18 @@ class DashboardScreenState extends State<DashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Total saldo semua dompet (ketuk untuk kelola dompet)
+                      FadeInSlide(index: 0, child: _buildTotalBalanceCard()),
+                      const SizedBox(height: 12),
+
                       // Monthly Summary Card
-                      _buildMonthlySummaryCard(
-                        expenses: AppFormatters.formatCurrency(totalExpense),
-                        income: AppFormatters.formatCurrency(totalIncome),
-                        balance: AppFormatters.formatCurrency(balance),
+                      FadeInSlide(
+                        index: 1,
+                        child: _buildMonthlySummaryCard(
+                          expenses: totalExpense,
+                          income: totalIncome,
+                          balance: balance,
+                        ),
                       ),
                       if (!daySpecific && _salaryDay != 1) ...[
                         const SizedBox(height: 8),
@@ -332,13 +360,17 @@ class DashboardScreenState extends State<DashboardScreen> {
                             }
                           }
 
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 16.0),
-                            child: _buildDateSection(
-                              dateTitle: entry.key,
-                              expensesText: groupExpense > 0 ? AppFormatters.formatCurrency(groupExpense) : AppFormatters.formatCurrency(0),
-                              incomeText: groupIncome > 0 ? AppFormatters.formatCurrency(groupIncome) : null,
-                              items: entry.value,
+                          return FadeInSlide(
+                            key: ValueKey(entry.key),
+                            index: 2 + sectionCounter++,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 16.0),
+                              child: _buildDateSection(
+                                dateTitle: entry.key,
+                                expensesText: groupExpense > 0 ? AppFormatters.formatCurrency(groupExpense) : AppFormatters.formatCurrency(0),
+                                incomeText: groupIncome > 0 ? AppFormatters.formatCurrency(groupIncome) : null,
+                                items: entry.value,
+                              ),
                             ),
                           );
                         }),
@@ -473,10 +505,9 @@ class DashboardScreenState extends State<DashboardScreen> {
               color: isFiltering ? AppColors.mintSoft : AppColors.pastelOrange,
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              isFiltering ? Icons.search_off_rounded : Icons.receipt_long_outlined,
-              size: 38,
-              color: isFiltering ? AppColors.primary : AppColors.peachText,
+            child: Text(
+              isFiltering ? '🔍' : '🌱',
+              style: const TextStyle(fontSize: 34),
             ),
           ),
           const SizedBox(height: 16),
@@ -1316,10 +1347,71 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Widget _buildTotalBalanceCard() {
+    return Material(
+      color: AppColors.mintSoft,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const WalletsScreen()),
+          );
+          if (mounted) loadData();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.mintSoftBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.mintAccentBg,
+                  shape: BoxShape.circle,
+                ),
+                child: const Text('👛', style: TextStyle(fontSize: 21)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Total Saldo · $_accountCount dompet',
+                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 2),
+                    AnimatedAmount(
+                      value: _totalBalance,
+                      format: AppFormatters.formatCurrency,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: _totalBalance < 0 ? AppColors.expense : AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMonthlySummaryCard({
-    required String expenses,
-    required String income,
-    required String balance,
+    required double expenses,
+    required double income,
+    required double balance,
   }) {
     final curDate = selectedDate;
     final daySpecific = isDaySpecific;
@@ -1431,7 +1523,7 @@ class DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildSummaryColumn({
     required String label,
-    required String value,
+    required double value,
     required Color valueColor,
   }) {
     return Column(
@@ -1449,8 +1541,9 @@ class DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            value,
+          child: AnimatedAmount(
+            value: value,
+            format: AppFormatters.formatCurrency,
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -1487,10 +1580,10 @@ class DashboardScreenState extends State<DashboardScreen> {
             children: [
               Text(
                 dateTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF555555),
+                  color: AppColors.onSurfaceVariant,
                 ),
               ),
               Row(
@@ -1662,6 +1755,14 @@ class DashboardScreenState extends State<DashboardScreen> {
                             color: AppColors.textFaint,
                           ),
                         ),
+                      if (_walletLabel(tx) != null)
+                        Text(
+                          '👛 ${_walletLabel(tx)}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -1746,7 +1847,9 @@ class DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          cat?.name ?? 'Umum',
+                          _walletLabel(tx) == null
+                              ? (cat?.name ?? 'Umum')
+                              : '${cat?.name ?? 'Umum'} · ${_walletLabel(tx)}',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AppColors.textMuted,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import '../../core/services/backup_service.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/budget_period.dart';
@@ -47,6 +49,8 @@ class ProfileScreenState extends State<ProfileScreen> {
   int _savingsScore = 98;
   int _totalTransactionsCount = 0;
   int _streakDays = 0;
+  DateTime? _lastBackupAt;
+  bool _hasSafetyCopy = false;
 
 
   @override
@@ -63,6 +67,8 @@ class ProfileScreenState extends State<ProfileScreen> {
       final budget = await DbHelper.instance.getMonthlyBudget();
       final potsCount = await DbHelper.instance.getSavingsGoalsCount();
       final allTx = await DbHelper.instance.getAllTransactions();
+      final lastBackupStr = await DbHelper.instance.getSetting('last_backup_at');
+      final hasSafetyCopy = await BackupService.instance.hasSafetyCopy();
 
       // Hitung pengeluaran bulan ini untuk skor budget
       final now = DateTime.now();
@@ -124,6 +130,8 @@ class ProfileScreenState extends State<ProfileScreen> {
           _savingsScore = score;
           _totalTransactionsCount = allTx.length;
           _streakDays = streak;
+          _lastBackupAt = DateTime.tryParse(lastBackupStr ?? '');
+          _hasSafetyCopy = hasSafetyCopy;
           _isLoading = false;
         });
       }
@@ -970,6 +978,10 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   // --- Modal Backup & Ekspor Data ---
   void _showExportDataModal() {
+    final lastBackupText = _lastBackupAt == null
+        ? 'Belum pernah'
+        : DateFormat('d MMM yyyy, HH:mm').format(_lastBackupAt!);
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -989,103 +1001,277 @@ class ProfileScreenState extends State<ProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD8C7BA),
-                  borderRadius: BorderRadius.circular(2),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD8C7BA),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Icon(Icons.file_download_outlined, color: AppColors.primary, size: 24),
-                const SizedBox(width: 8),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Icon(Icons.file_download_outlined, color: AppColors.primary, size: 24),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Backup & Ekspor Data',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Text(
-                  'Backup & Ekspor Data',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
+                  'Data hanya tersimpan di HP ini. Simpan file backup secara rutin dan pindahkan ke tempat lain (Drive, laptop) agar aman bila HP rusak atau hilang.',
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, height: 1.3),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardSurface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.borderSubtle),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildBackupInfoRow('Total transaksi', '$_totalTransactionsCount data'),
+                      const SizedBox(height: 6),
+                      _buildBackupInfoRow('Kantong tabungan', '$_activePotsCount kantong'),
+                      const SizedBox(height: 6),
+                      _buildBackupInfoRow('Backup terakhir', lastBackupText),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Semua catatan transaksi dan target kantong tabungan Anda tersimpan secara offline di database SQLite lokal.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, height: 1.3),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.cardSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.borderSubtle),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Total Transaksi Tersimpan:', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
-                      Text('$_totalTransactionsCount Data', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ],
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    icon: const Icon(Icons.save_alt_rounded, size: 20),
+                    label: const Text(
+                      'Simpan Backup (JSON)',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    onPressed: () => _runBackup(ctx),
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Kantong Tabungan Aktif:', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
-                      Text('$_activePotsCount Kantong', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.onSurface,
+                      side: BorderSide(color: AppColors.borderStrong),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    icon: const Icon(Icons.restore_rounded, size: 20),
+                    label: const Text(
+                      'Pulihkan dari Backup',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () => _runRestore(ctx),
                   ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.onSurface,
+                      side: BorderSide(color: AppColors.borderStrong),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    icon: const Icon(Icons.table_chart_outlined, size: 20),
+                    label: const Text(
+                      'Ekspor Transaksi (CSV)',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () => _runCsvExport(ctx),
+                  ),
+                ),
+                if (_hasSafetyCopy) ...[
                   const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Status Keamanan:', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
-                      Text('Tersimpan Lokal', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                    ],
+                  Center(
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+                      icon: const Icon(Icons.undo_rounded, size: 18),
+                      label: const Text('Batalkan Pemulihan Terakhir'),
+                      onPressed: () => _runUndoRestore(ctx),
+                    ),
                   ),
                 ],
-              ),
+              ],
             ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00583A),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-                icon: const Icon(Icons.cloud_download_outlined, color: Colors.white, size: 20),
-                label: const Text(
-                  'Ekspor Ringkasan CSV',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Ringkasan data berhasil disiapkan untuk diunduh!'),
-                      backgroundColor: AppColors.primary,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
+  }
+
+  Widget _buildBackupInfoRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
+        Text(
+          value,
+          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.onSurface),
+        ),
+      ],
+    );
+  }
+
+  void _showResultSnack(ScaffoldMessengerState messenger, String message, {bool isError = false}) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.expense : AppColors.primary,
+      ),
+    );
+  }
+
+  Future<void> _runBackup(BuildContext sheetCtx) async {
+    Navigator.pop(sheetCtx);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final saved = await BackupService.instance.saveBackupFile();
+      if (!saved) return;
+      if (mounted) await loadData();
+      _showResultSnack(messenger, 'Backup berhasil disimpan');
+    } catch (e) {
+      _showResultSnack(messenger, 'Gagal menyimpan backup: $e', isError: true);
+    }
+  }
+
+  Future<void> _runCsvExport(BuildContext sheetCtx) async {
+    Navigator.pop(sheetCtx);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final saved = await BackupService.instance.saveTransactionsCsv();
+      if (saved) _showResultSnack(messenger, 'File CSV berhasil disimpan');
+    } catch (e) {
+      _showResultSnack(messenger, 'Gagal mengekspor CSV: $e', isError: true);
+    }
+  }
+
+  Future<void> _runRestore(BuildContext sheetCtx) async {
+    Navigator.pop(sheetCtx);
+    final messenger = ScaffoldMessenger.of(context);
+
+    BackupPreview? preview;
+    try {
+      preview = await BackupService.instance.pickBackupFile();
+    } catch (e) {
+      _showResultSnack(messenger, '$e', isError: true);
+      return;
+    }
+    if (preview == null || !mounted) return;
+    final backup = preview;
+
+    final exportedText = backup.exportedAt == null
+        ? 'tidak diketahui'
+        : DateFormat('d MMM yyyy, HH:mm').format(backup.exportedAt!);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.background,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text(
+          'Pulihkan Backup?',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+        ),
+        content: Text(
+          'Backup tanggal $exportedText berisi ${backup.transactionCount} transaksi dan ${backup.goalCount} kantong tabungan.\n\n'
+          'SEMUA data di aplikasi saat ini akan diganti dengan isi backup ini. '
+          'Data saat ini disimpan sementara, jadi pemulihan masih bisa dibatalkan lewat menu Backup.',
+          style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.35),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.expense,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, Pulihkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await BackupService.instance.restore(backup);
+      if (mounted) await loadData();
+      _showResultSnack(messenger, 'Data berhasil dipulihkan dari backup');
+    } catch (e) {
+      _showResultSnack(messenger, '$e', isError: true);
+    }
+  }
+
+  Future<void> _runUndoRestore(BuildContext sheetCtx) async {
+    Navigator.pop(sheetCtx);
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.background,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text(
+          'Batalkan Pemulihan?',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+        ),
+        content: Text(
+          'Data akan dikembalikan ke kondisi sebelum pemulihan backup terakhir.',
+          style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.35),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.expense,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, Kembalikan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await BackupService.instance.undoLastRestore();
+      if (mounted) await loadData();
+      _showResultSnack(messenger, 'Data dikembalikan ke kondisi sebelum pemulihan');
+    } catch (e) {
+      _showResultSnack(messenger, '$e', isError: true);
+    }
   }
 
   // --- Modal FAQ & Panduan ---
@@ -1630,7 +1816,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                         _buildSettingsTile(
                           icon: Icons.file_download_outlined,
                           title: 'Backup & Ekspor Data',
-                          subtitle: 'Unduh riwayat transaksi offline SQLite',
+                          subtitle: 'Simpan, pulihkan & ekspor data',
                           onTap: _showExportDataModal,
                           trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                         ),
@@ -1644,7 +1830,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                         _buildSettingsTile(
                           icon: Icons.shield_outlined,
                           title: 'Kebijakan Privasi',
-                          subtitle: 'Enkripsi data pribadi offline-first',
+                          subtitle: 'Data tersimpan offline di HP ini',
                           onTap: _showPrivacyModal,
                           trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                         ),

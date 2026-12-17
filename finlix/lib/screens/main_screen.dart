@@ -7,6 +7,7 @@ import 'profile/profile_screen.dart';
 import 'transactions/add_transaction_screen.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_motion.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../core/services/notification_service.dart';
@@ -18,8 +19,21 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  late final AnimationController _tabFade = AnimationController(
+    vsync: this,
+    duration: AppMotion.fast,
+    value: 1,
+  );
+  late final Animation<double> _tabOpacity =
+      CurvedAnimation(parent: _tabFade, curve: AppMotion.standard);
+
+  @override
+  void dispose() {
+    _tabFade.dispose();
+    super.dispose();
+  }
   GlobalKey<DashboardScreenState>? _dashboardKey;
   GlobalKey<AnalyticsScreenState>? _analyticsKey;
   GlobalKey<SavingsScreenState>? _savingsKey;
@@ -45,6 +59,7 @@ class _MainScreenState extends State<MainScreen> {
       setState(() {
         _currentIndex = index;
       });
+      if (!AppMotion.reduced(context)) _tabFade.forward(from: 0);
     }
     if (index == 0) {
       dashboardKey.currentState?.loadData();
@@ -95,9 +110,12 @@ class _MainScreenState extends State<MainScreen> {
         return Scaffold(
           backgroundColor: AppColors.background,
           extendBody: true,
-          body: IndexedStack(
-            index: _currentIndex,
-            children: screens,
+          body: FadeTransition(
+            opacity: _tabOpacity,
+            child: IndexedStack(
+              index: _currentIndex,
+              children: screens,
+            ),
           ),
           bottomNavigationBar: CustomBottomNavBar(
             currentIndex: _currentIndex,

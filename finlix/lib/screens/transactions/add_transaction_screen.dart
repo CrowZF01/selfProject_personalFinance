@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/data/default_categories.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/utils/formatters.dart';
+import '../../models/account_model.dart';
 import '../../models/transaction_model.dart';
 
 class AddTransactionScreen extends StatefulWidget {
@@ -24,12 +25,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   String _note = 'Coffee';
   int _selectedCategoryIndex = 0;
   DateTime? _selectedDate;
+  List<AccountModel> _accounts = [];
+  int? _accountId;
 
   DateTime get selectedDate => _selectedDate ?? DateTime.now();
+
+  Future<void> _loadAccounts() async {
+    final accounts = await DbHelper.instance.getAccounts();
+    final defaultId = await DbHelper.instance.getDefaultAccountId();
+    if (!mounted) return;
+    setState(() {
+      _accounts = accounts;
+      final wanted = _accountId ?? defaultId;
+      _accountId = accounts.any((a) => a.id == wanted) ? wanted : defaultId;
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    _accountId = widget.initialTransaction?.accountId;
+    _loadAccounts();
     if (widget.initialTransaction != null) {
       final tx = widget.initialTransaction!;
       _isExpense = tx.type == TransactionType.expense;
@@ -267,6 +283,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           categoryId: catId,
           date: selectedDate,
           note: _note,
+          accountId: _accountId,
         );
 
         await DbHelper.instance.updateTransaction(tx);
@@ -288,6 +305,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           categoryId: catId,
           date: selectedDate,
           note: _note,
+          accountId: _accountId,
         );
 
         await DbHelper.instance.insertTransaction(tx);
@@ -440,7 +458,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                     // Amount & Note Card
                     _buildAmountCard(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+
+                    // Pilih dompet (hanya tampil bila punya lebih dari satu)
+                    if (_accounts.length > 1) ...[
+                      _buildAccountChips(),
+                      const SizedBox(height: 12),
+                    ],
+                    const SizedBox(height: 4),
 
                     // Category Section Header
                     Row(
@@ -729,6 +754,59 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAccountChips() {
+    return Row(
+      children: [
+        Text(
+          'Dompet',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: SizedBox(
+            height: 36,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _accounts.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final a = _accounts[i];
+                final selected = a.id == _accountId;
+                return GestureDetector(
+                  onTap: () => setState(() => _accountId = a.id),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.mintSoft : AppColors.cardSurfaceAlt,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: selected ? AppColors.primary : AppColors.borderStrong,
+                        width: 1.1,
+                      ),
+                    ),
+                    child: Text(
+                      '${a.emoji} ${a.name}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: selected ? AppColors.primary : AppColors.onSurface,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 

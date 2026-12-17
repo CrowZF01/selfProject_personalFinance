@@ -1,11 +1,28 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import '../../models/account_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/savings_goal_model.dart';
 
 class DbHelper {
   static final DbHelper instance = DbHelper._init();
+
+  /// Versi skema database. Naikkan angka ini setiap ada perubahan tabel/kolom,
+  /// lalu tambahkan langkah migrasinya di [_migrateTo] DAN perbarui [_createDB]
+  /// agar instalasi baru langsung memakai skema terbaru.
+  static const int schemaVersion = 2;
+
+  /// Tabel & kolom yang ikut dalam backup/restore (urutan = urutan restore).
+  static const Map<String, List<String>> _backupColumns = {
+    'accounts': ['id', 'name', 'emoji', 'opening_balance'],
+    'transactions': ['id', 'title', 'amount', 'type', 'category_id', 'date', 'note', 'account_id'],
+    'transfers': ['id', 'from_account_id', 'to_account_id', 'amount', 'date', 'note'],
+    'savings_goals': ['id', 'title', 'target_amount', 'current_amount', 'emoji', 'target_date'],
+    'settings': ['key', 'value'],
+  };
+
+  static List<String> get backupTables => _backupColumns.keys.toList();
   static Database? _database;
 
   DbHelper._init();
@@ -28,8 +45,9 @@ class DbHelper {
     return await databaseFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: schemaVersion,
         onCreate: _createDB,
+        onUpgrade: _onUpgrade,
         onOpen: (db) async {
           await db.execute('''
             CREATE TABLE IF NOT EXISTS settings (
@@ -42,6 +60,53 @@ class DbHelper {
     );
   }
 
+  /// Menjalankan migrasi bertahap, mis. v1 -> v2 -> v3, tanpa menghapus data.
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    for (var version = oldVersion + 1; version <= newVersion; version++) {
+      await _migrateTo(db, version);
+    }
+  }
+
+  /// Langkah migrasi per versi. Tambahkan blok `if (version == N)` baru
+  /// setiap kali [schemaVersion] dinaikkan.
+  Future<void> _migrateTo(Database db, int version) async {
+    debugPrint('DbHelper: migrasi skema ke v$version');
+    if (version == 2) {
+      // Multi-dompet: tabel dompet & transfer, transaksi lama masuk dompet utama.
+      await _createAccountTables(db);
+      await db.execute('ALTER TABLE transactions ADD COLUMN account_id INTEGER');
+      final id = await db.insert('accounts', _defaultAccountMap());
+      await db.update('transactions', {'account_id': id});
+    }
+  }
+
+  static Map<String, Object?> _defaultAccountMap() => {
+        'name': 'Dompet Utama',
+        'emoji': '👛',
+        'opening_balance': 0.0,
+      };
+
+  Future<void> _createAccountTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        emoji TEXT NOT NULL,
+        opening_balance REAL NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS transfers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        from_account_id INTEGER NOT NULL,
+        to_account_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        date TEXT NOT NULL,
+        note TEXT
+      )
+    ''');
+  }
+
   Future<void> _createDB(Database db, int version) async {
     // Transactions Table
     await db.execute('''
@@ -52,9 +117,14 @@ class DbHelper {
         type TEXT NOT NULL,
         category_id TEXT NOT NULL,
         date TEXT NOT NULL,
-        note TEXT
+        note TEXT,
+        account_id INTEGER
       )
     ''');
+
+    // Accounts & Transfers (multi-dompet) + dompet utama bawaan
+    await _createAccountTables(db);
+    await db.insert('accounts', _defaultAccountMap());
 
     // Savings Goals Table
     await db.execute('''
@@ -80,7 +150,9 @@ class DbHelper {
   // --- Transactions CRUD ---
   Future<int> insertTransaction(TransactionModel transaction) async {
     final db = await instance.database;
-    return await db.insert('transactions', transaction.toMap());
+    final map = transaction.toMap();
+    map['account_id'] ??= await getDefaultAccountId();
+    return await db.insert('transactions', map);
   }
 
   Future<List<TransactionModel>> getAllTransactions() async {
@@ -104,6 +176,104 @@ class DbHelper {
       where: 'id = ?',
       whereArgs: [transaction.id],
     );
+  }
+
+  // --- Accounts (multi-dompet) ---
+
+  Future<List<AccountModel>> getAccounts() async {
+    final db = await instance.database;
+    final rows = await db.query('accounts', orderBy: 'id ASC');
+    return rows.map((r) => AccountModel.fromMap(r)).toList();
+  }
+
+  /// Id dompet utama (dompet dengan id terkecil). Dibuat bila belum ada.
+  Future<int> getDefaultAccountId() async {
+    final db = await instance.database;
+    final res = await db.rawQuery('SELECT MIN(id) AS id FROM accounts');
+    final id = res.first['id'] as int?;
+    if (id != null) return id;
+    return await db.insert('accounts', _defaultAccountMap());
+  }
+
+  Future<int> insertAccount(AccountModel account) async {
+    final db = await instance.database;
+    return await db.insert('accounts', account.toMap());
+  }
+
+  Future<void> updateAccount(AccountModel account) async {
+    final db = await instance.database;
+    await db.update('accounts', account.toMap(), where: 'id = ?', whereArgs: [account.id]);
+  }
+
+  /// Menghapus dompet. Ditolak bila dompet terakhir atau masih punya
+  /// transaksi/transfer (melempar [StateError] berisi alasan).
+  Future<void> deleteAccount(int id) async {
+    final db = await instance.database;
+    final total = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM accounts')) ?? 0;
+    if (total <= 1) {
+      throw StateError('Dompet terakhir tidak bisa dihapus.');
+    }
+    final txCount = Sqflite.firstIntValue(await db.rawQuery(
+          'SELECT COUNT(*) FROM transactions WHERE account_id = ?', [id],
+        )) ??
+        0;
+    final trCount = Sqflite.firstIntValue(await db.rawQuery(
+          'SELECT COUNT(*) FROM transfers WHERE from_account_id = ? OR to_account_id = ?',
+          [id, id],
+        )) ??
+        0;
+    if (txCount > 0 || trCount > 0) {
+      throw StateError(
+        'Dompet ini masih punya $txCount transaksi dan $trCount transfer, jadi tidak bisa dihapus.',
+      );
+    }
+    await db.delete('accounts', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Saldo tiap dompet = saldo awal + pemasukan - pengeluaran - transfer keluar + transfer masuk.
+  Future<Map<int, double>> getAccountBalances() async {
+    final db = await instance.database;
+    final defaultId = await getDefaultAccountId();
+    final balances = <int, double>{};
+    for (final a in await getAccounts()) {
+      balances[a.id!] = a.openingBalance;
+    }
+    final txRows = await db.rawQuery(
+      'SELECT COALESCE(account_id, ?) AS aid, type, SUM(amount) AS s '
+      'FROM transactions GROUP BY aid, type',
+      [defaultId],
+    );
+    for (final r in txRows) {
+      final aid = r['aid'] as int;
+      final s = (r['s'] as num).toDouble();
+      if (!balances.containsKey(aid)) continue;
+      balances[aid] = balances[aid]! + (r['type'] == 'income' ? s : -s);
+    }
+    final trRows = await db.query('transfers');
+    for (final r in trRows) {
+      final from = r['from_account_id'] as int;
+      final to = r['to_account_id'] as int;
+      final amt = (r['amount'] as num).toDouble();
+      if (balances.containsKey(from)) balances[from] = balances[from]! - amt;
+      if (balances.containsKey(to)) balances[to] = balances[to]! + amt;
+    }
+    return balances;
+  }
+
+  Future<int> insertTransfer(TransferModel transfer) async {
+    final db = await instance.database;
+    return await db.insert('transfers', transfer.toMap());
+  }
+
+  Future<List<TransferModel>> getTransfers() async {
+    final db = await instance.database;
+    final rows = await db.query('transfers', orderBy: 'date DESC, id DESC');
+    return rows.map((r) => TransferModel.fromMap(r)).toList();
+  }
+
+  Future<void> deleteTransfer(int id) async {
+    final db = await instance.database;
+    await db.delete('transfers', where: 'id = ?', whereArgs: [id]);
   }
 
   // --- Savings Goals CRUD ---
@@ -162,7 +332,9 @@ class DbHelper {
         where: 'id = ?',
         whereArgs: [id],
       );
+      final accRows = await txn.rawQuery('SELECT MIN(id) AS id FROM accounts');
       await txn.insert('transactions', {
+        'account_id': accRows.first['id'],
         'title': 'Top-up: $title',
         'amount': amount,
         'type': 'expense',
@@ -288,6 +460,14 @@ class DbHelper {
         'current_amount = ROUND(current_amount * ?, ?)',
         [factor, decimals, factor, decimals],
       );
+      await txn.rawUpdate(
+        'UPDATE accounts SET opening_balance = ROUND(opening_balance * ?, ?)',
+        [factor, decimals],
+      );
+      await txn.rawUpdate(
+        'UPDATE transfers SET amount = ROUND(amount * ?, ?)',
+        [factor, decimals],
+      );
       final rows = await txn.query('settings', where: 'key = ?', whereArgs: ['monthly_budget']);
       if (rows.isNotEmpty) {
         final old = double.tryParse(rows.first['value'] as String);
@@ -340,9 +520,65 @@ class DbHelper {
     };
   }
 
+  // --- Backup & Restore ---
+
+  /// Seluruh isi tabel yang dibackup, siap di-encode ke JSON.
+  Future<Map<String, List<Map<String, Object?>>>> exportAllTables() async {
+    final db = await instance.database;
+    await _ensureSettingsTable(db);
+    final result = <String, List<Map<String, Object?>>>{};
+    for (final table in _backupColumns.keys) {
+      result[table] = await db.query(table);
+    }
+    return result;
+  }
+
+  /// Mengganti SEMUA data dengan [data] dari file backup. Berjalan dalam satu
+  /// transaksi: bila ada baris yang gagal, seluruh perubahan dibatalkan.
+  Future<void> importAllTables(Map<String, dynamic> data, int fromSchemaVersion) async {
+    // Bila nanti schemaVersion naik, ubah format data backup lama
+    // (fromSchemaVersion < schemaVersion) ke format baru di sini.
+    final db = await instance.database;
+    await _ensureSettingsTable(db);
+    await db.transaction((txn) async {
+      for (final table in _backupColumns.keys) {
+        await txn.delete(table);
+      }
+      for (final entry in _backupColumns.entries) {
+        final rows = data[entry.key];
+        if (rows is! List) continue;
+        for (final raw in rows) {
+          if (raw is! Map) {
+            throw FormatException('Baris tidak valid di tabel ${entry.key}');
+          }
+          final row = <String, Object?>{};
+          for (final column in entry.value) {
+            if (raw.containsKey(column)) row[column] = raw[column];
+          }
+          await txn.insert(entry.key, row);
+        }
+      }
+      // Backup lama (v1) belum punya dompet: pastikan selalu ada dompet utama
+      // dan setiap transaksi menunjuk ke dompet yang valid.
+      final count = Sqflite.firstIntValue(
+        await txn.rawQuery('SELECT COUNT(*) FROM accounts'),
+      );
+      if (count == null || count == 0) {
+        await txn.insert('accounts', _defaultAccountMap());
+      }
+      await txn.rawUpdate(
+        'UPDATE transactions SET account_id = (SELECT MIN(id) FROM accounts) '
+        'WHERE account_id IS NULL OR account_id NOT IN (SELECT id FROM accounts)',
+      );
+    });
+  }
+
   Future<void> resetAllData() async {
     final db = await instance.database;
     await db.delete('transactions');
+    await db.delete('transfers');
+    await db.delete('accounts');
+    await db.insert('accounts', _defaultAccountMap());
     await db.delete('savings_goals');
     await db.delete('settings');
     _settingsTableVerified = false;

@@ -9,6 +9,9 @@ class TransactionModel {
   final DateTime date;
   final String? note;
 
+  /// Dompet tempat transaksi ini tercatat (null = dompet utama).
+  final int? accountId;
+
   TransactionModel({
     this.id,
     required this.title,
@@ -17,6 +20,7 @@ class TransactionModel {
     required this.categoryId,
     required this.date,
     this.note,
+    this.accountId,
   });
 
   TransactionModel copyWith({
@@ -27,6 +31,7 @@ class TransactionModel {
     String? categoryId,
     DateTime? date,
     String? note,
+    int? accountId,
   }) {
     return TransactionModel(
       id: id ?? this.id,
@@ -36,6 +41,7 @@ class TransactionModel {
       categoryId: categoryId ?? this.categoryId,
       date: date ?? this.date,
       note: note ?? this.note,
+      accountId: accountId ?? this.accountId,
     );
   }
 
@@ -48,6 +54,7 @@ class TransactionModel {
       'category_id': categoryId,
       'date': date.toIso8601String(),
       'note': note,
+      'account_id': accountId,
     };
   }
 
@@ -60,6 +67,7 @@ class TransactionModel {
       categoryId: map['category_id'] as String,
       date: DateTime.parse(map['date'] as String),
       note: map['note'] as String?,
+      accountId: map['account_id'] as int?,
     );
   }
 }
