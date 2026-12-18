@@ -268,7 +268,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     height: 50,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00583A),
+                        backgroundColor: AppColors.primary,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -948,16 +948,16 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     BarChartRodData(
                       toY: val,
                       color: isTouched
-                          ? const Color(0xFF00583A)
+                          ? AppColors.primary
                           : isPeak
-                              ? AppColors.primary
-                              : const Color(0xFF81B29A),
+                              ? const Color(0xFFE08A4A)
+                              : AppColors.accent,
                       width: 22,
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
                       backDrawRodData: BackgroundBarChartRodData(
                         show: true,
                         toY: maxY,
-                        color: const Color(0xFFF3E7DC),
+                        color: AppColors.trackSurface,
                       ),
                     ),
                   ],

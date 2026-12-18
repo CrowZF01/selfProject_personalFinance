@@ -18,6 +18,7 @@ import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
 import '../transactions/add_transaction_screen.dart';
 import '../wallets/wallets_screen.dart';
+import '../../models/account_model.dart';
 
 class DashboardScreen extends StatefulWidget {
   final VoidCallback? onHomeTap;
@@ -40,6 +41,8 @@ class DashboardScreenState extends State<DashboardScreen> {
   double _totalBalance = 0;
   int _accountCount = 1;
   Map<int, String> _accountNames = {};
+  List<AccountModel> _accounts = [];
+  Map<int, double> _accountBalances = {};
 
   /// Nama dompet untuk label transaksi; kosong bila hanya punya satu dompet.
   String? _walletLabel(TransactionModel tx) {
@@ -102,6 +105,8 @@ class DashboardScreenState extends State<DashboardScreen> {
           _totalBalance = balances.values.fold(0.0, (a, b) => a + b);
           _accountCount = balances.length;
           _accountNames = {for (final a in accounts) a.id!: a.name};
+          _accounts = accounts;
+          _accountBalances = balances;
           if (!_periodInitialized || salary != _salaryDay) {
             _salaryDay = salary;
             _periodInitialized = true;
@@ -220,7 +225,7 @@ class DashboardScreenState extends State<DashboardScreen> {
           children: [
             // App Logo Icon (Wallet -> Home)
             Tooltip(
-              message: 'Home',
+              message: AppStrings.t('nav.home'),
               child: Material(
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
@@ -285,7 +290,7 @@ class DashboardScreenState extends State<DashboardScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 16.0),
             child: Tooltip(
-              message: 'Profile',
+              message: AppStrings.t('nav.profile'),
               child: Material(
                 color: Colors.transparent,
                 shape: const CircleBorder(),
@@ -343,6 +348,10 @@ class DashboardScreenState extends State<DashboardScreen> {
                       if (daySpecific) ...[
                         const SizedBox(height: 10),
                         _buildFilterActiveBanner(),
+                      ],
+                      if (_accounts.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        FadeInSlide(index: 1, child: _buildWalletStrip()),
                       ],
                       const SizedBox(height: 16),
 
@@ -449,7 +458,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Lihat Sebulan',
+                    AppStrings.t('home.view_month'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -478,21 +487,21 @@ class DashboardScreenState extends State<DashboardScreen> {
     final String subtitleText;
 
     if (isFiltering) {
-      titleText = 'Tidak ada transaksi yang cocok';
-      subtitleText = 'Tidak ditemukan transaksi sesuai kata kunci atau kriteria filter yang Anda pilih.';
+      titleText = AppStrings.t('home.empty_no_match');
+      subtitleText = AppStrings.t('home.empty_no_match_sub');
     } else if (_transactions.isEmpty) {
-      titleText = 'Belum ada transaksi';
-      subtitleText = 'Tekan tombol + di bawah untuk mencatat pengeluaran atau pemasukan baru Anda.';
+      titleText = AppStrings.t('home.empty_none');
+      subtitleText = AppStrings.t('home.empty_none_sub');
     } else if (daySpecific) {
       final dateStr = DateFormat('d MMMM yyyy').format(curDate);
-      titleText = 'Tidak ada transaksi pada $dateStr';
-      subtitleText = 'Tidak ditemukan catatan keuangan di tanggal ini. Coba pilih tanggal atau bulan lain.';
+      titleText = AppStrings.t('home.empty_day', args: {'d': dateStr});
+      subtitleText = AppStrings.t('home.empty_day_sub');
     } else {
       final monthStr = _salaryDay == 1
           ? DateFormat('MMMM yyyy').format(curDate)
           : BudgetPeriod.forMonth(curDate.year, curDate.month, _salaryDay).label();
-      titleText = 'Tidak ada transaksi di $monthStr';
-      subtitleText = 'Belum ada catatan keuangan di bulan ini. Coba pilih bulan lain atau catat transaksi baru.';
+      titleText = AppStrings.t('home.empty_month', args: {'m': monthStr});
+      subtitleText = AppStrings.t('home.empty_month_sub');
     }
 
     return Container(
@@ -552,8 +561,8 @@ class DashboardScreenState extends State<DashboardScreen> {
               ),
               onPressed: _resetAllFilters,
               icon: const Icon(Icons.refresh_rounded, size: 16),
-              label: const Text(
-                'Reset Filter & Pencarian',
+              label: Text(
+                AppStrings.t('home.reset_all'),
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               ),
             ),
@@ -571,7 +580,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               },
               icon: Icon(Icons.restore_rounded, size: 16, color: AppColors.primary),
               label: Text(
-                'Kembali ke Bulan Sekarang',
+                AppStrings.t('home.back_current'),
                 style: TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w700,
@@ -632,7 +641,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     fontWeight: FontWeight.w500,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Cari nama transaksi, catatan, atau kategori...',
+                    hintText: AppStrings.t('home.search_hint'),
                     hintStyle: TextStyle(
                       fontSize: 13,
                       color: AppColors.textMuted,
@@ -666,7 +675,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             children: [
               // Type: Semua
               _buildFilterChip(
-                label: 'Semua',
+                label: AppStrings.t('common.all'),
                 isSelected: _selectedTypeFilter == null,
                 onTap: () {
                   setState(() => _selectedTypeFilter = null);
@@ -676,7 +685,7 @@ class DashboardScreenState extends State<DashboardScreen> {
 
               // Type: Pengeluaran
               _buildFilterChip(
-                label: 'Pengeluaran',
+                label: AppStrings.t('common.expense'),
                 icon: Icons.arrow_downward_rounded,
                 isSelected: _selectedTypeFilter == TransactionType.expense,
                 activeColor: AppColors.expense,
@@ -692,7 +701,7 @@ class DashboardScreenState extends State<DashboardScreen> {
 
               // Type: Pemasukan
               _buildFilterChip(
-                label: 'Pemasukan',
+                label: AppStrings.t('common.income'),
                 icon: Icons.arrow_upward_rounded,
                 isSelected: _selectedTypeFilter == TransactionType.income,
                 activeColor: AppColors.income,
@@ -708,7 +717,7 @@ class DashboardScreenState extends State<DashboardScreen> {
 
               // Category Filter Button
               _buildFilterChip(
-                label: selectedCat != null ? _categoryLabel(selectedCat) : 'Kategori',
+                label: selectedCat != null ? _categoryLabel(selectedCat) : AppStrings.t('home.category'),
                 icon: selectedCat != null ? selectedCat.icon : Icons.tune_rounded,
                 isSelected: selectedCat != null,
                 activeColor: AppColors.primary,
@@ -728,7 +737,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               if (_effectiveSearchController.text.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 _buildFilterChip(
-                  label: _isSearchAllPeriod ? 'Semua Periode' : 'Bulan Ini',
+                  label: _isSearchAllPeriod ? AppStrings.t('home.all_period') : AppStrings.t('home.this_month'),
                   icon: Icons.date_range_rounded,
                   isSelected: _isSearchAllPeriod,
                   activeColor: AppColors.primary,
@@ -757,7 +766,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                         Icon(Icons.refresh_rounded, size: 14, color: AppColors.expense),
                         SizedBox(width: 4),
                         Text(
-                          'Reset',
+                          AppStrings.t('common.reset'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -779,7 +788,7 @@ class DashboardScreenState extends State<DashboardScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              isFiltering ? 'Hasil Pencarian' : 'Riwayat Transaksi',
+              isFiltering ? AppStrings.t('home.search_results') : AppStrings.t('home.history'),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -897,7 +906,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Pilih Kategori',
+                    AppStrings.t('home.pick_category'),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -911,7 +920,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                         Navigator.pop(ctx);
                       },
                       child: Text(
-                        'Reset Filter',
+                        AppStrings.t('home.reset_filter'),
                         style: TextStyle(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w700,
@@ -936,7 +945,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     // All Categories Option
                     _buildCategoryOptionTile(
                       ctx: ctx,
-                      title: 'Semua Kategori',
+                      title: AppStrings.t('home.all_categories'),
                       icon: Icons.grid_view_rounded,
                       color: AppColors.primary,
                       isSelected: _selectedCategoryId == null,
@@ -951,7 +960,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     Padding(
                       padding: const EdgeInsets.only(left: 4, bottom: 8),
                       child: Text(
-                        'KATEGORI PENGELUARAN',
+                        AppStrings.t('home.cat_expense'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -979,7 +988,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     Padding(
                       padding: const EdgeInsets.only(left: 4, bottom: 8),
                       child: Text(
-                        'KATEGORI PEMASUKAN',
+                        AppStrings.t('home.cat_income'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -1132,7 +1141,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Pilih Periode',
+                        AppStrings.t('home.pick_period'),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -1156,8 +1165,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                           Navigator.pop(bottomSheetContext);
                         },
                         icon: const Icon(Icons.today_rounded, size: 16),
-                        label: const Text(
-                          'Bulan Ini',
+                        label: Text(
+                          AppStrings.t('home.this_month'),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -1519,6 +1528,96 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   /// Pil pemilih bulan/tanggal (membuka filter tanggal).
+  /// Deretan dompet beserta saldonya; ketuk untuk membuka halaman kelola dompet.
+  Widget _buildWalletStrip() {
+    Future<void> openWallets() async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const WalletsScreen()),
+      );
+      if (mounted) loadData();
+    }
+
+    return SizedBox(
+      height: 64,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        clipBehavior: Clip.none,
+        itemCount: _accounts.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          if (i == _accounts.length) {
+            return GestureDetector(
+              onTap: openWallets,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.accentSoft,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.tune_rounded,
+                        size: 16, color: AppColors.accentText),
+                    const SizedBox(width: 6),
+                    Text(
+                      AppStrings.t('home.manage_wallets'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.accentText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          final a = _accounts[i];
+          final bal = _accountBalances[a.id] ?? 0;
+          return GlassCard(
+            blur: false,
+            radius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            onTap: openWallets,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(a.emoji, style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 8),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      a.name,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    Text(
+                      AppFormatters.formatCurrency(bal),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: bal < 0 ? AppColors.expense : AppColors.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildPeriodPill() {
     final curDate = selectedDate;
     final daySpecific = isDaySpecific;
@@ -1874,7 +1973,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'TOTAL NOMINAL',
+                      AppStrings.t('home.total_nominal'),
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
@@ -1963,8 +2062,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text(
-                        'Edit Transaksi',
+                      label: Text(
+                        AppStrings.t('home.edit_tx'),
                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                       ),
                     ),
@@ -1984,7 +2083,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       _confirmDeleteTransaction(tx);
                     },
                     icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                    tooltip: 'Hapus Transaksi',
+                    tooltip: AppStrings.t('home.delete_tooltip'),
                   ),
                 ],
               ),
@@ -2001,7 +2100,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Hapus Transaksi?'),
+        title: Text(AppStrings.t('home.delete_title')),
         content: Text(
           'Apakah Anda yakin ingin menghapus catatan transaksi "${tx.title}" sebesar ${AppFormatters.formatCurrency(tx.amount)}?',
           style: const TextStyle(fontSize: 13),
@@ -2009,7 +2108,7 @@ class DashboardScreenState extends State<DashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+            child: Text(AppStrings.t('common.cancel'), style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -2025,14 +2124,14 @@ class DashboardScreenState extends State<DashboardScreen> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Transaksi berhasil dihapus'),
+                      content: Text(AppStrings.t('home.deleted')),
                       backgroundColor: AppColors.expense,
                     ),
                   );
                 }
               }
             },
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
+            child: Text(AppStrings.t('common.delete'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),

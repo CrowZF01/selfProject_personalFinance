@@ -10,6 +10,10 @@ import '../../models/transaction_model.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../widgets/glass_card.dart';
+import '../../widgets/pastel_background.dart';
+import '../../widgets/shiba_mascot.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onHomeTap;
@@ -218,7 +222,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00583A),
+              backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {
@@ -401,7 +405,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                     height: 50,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00583A),
+                        backgroundColor: AppColors.primary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
                       onPressed: () async {
@@ -443,6 +447,59 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   // --- Modal Pemilih Tema Tampilan ---
+  void _showLanguagePicker() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) {
+        Widget option(String code, String label) {
+          final selected = AppStrings.language == code;
+          return ListTile(
+            title: Text(
+              label,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.onSurface,
+              ),
+            ),
+            trailing: selected
+                ? Icon(Icons.check_circle_rounded, color: AppColors.accent)
+                : null,
+            onTap: () async {
+              await AppStrings.setLanguage(code);
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) setState(() {});
+            },
+          );
+        }
+
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Text(
+                AppStrings.t('common.language'),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 6),
+              option('id', 'Bahasa Indonesia'),
+              option('en', 'English'),
+              const SizedBox(height: 10),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   void _showThemePicker() {
     final themes = [
       {
@@ -951,7 +1008,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00583A),
+              backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {
@@ -1362,7 +1419,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00583A),
+              backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(ctx),
@@ -1471,110 +1528,38 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return PastelBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         titleSpacing: 16,
         title: Row(
           children: [
-            // App Logo Icon (Wallet -> Home)
-            Tooltip(
-              message: 'Home',
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: widget.onHomeTap,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.mintAccentBg,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.mintAccentBorder,
-                        width: 1,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
+            GestureDetector(
+              onTap: widget.onHomeTap,
+              child: const ShibaMascot(pose: ShibaPose.avatar, size: 34),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'FINLIX',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: AppColors.textMuted,
-                  ),
+            Flexible(
+              child: Text(
+                AppStrings.t('nav.profile'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSurface,
                 ),
-                Text(
-                  'Profile',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
         actions: [
-          // Notification Bell Button
           NotificationBellButton(onNavigateTab: widget.onNavigateTab),
-          const SizedBox(width: 8),
-
-          // Profile Avatar (Tap -> Profile)
-          Padding(
-            padding: const EdgeInsets.only(right: 16.0),
-            child: Tooltip(
-              message: 'Profile',
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () {
-                    if (widget.onProfileTap != null) {
-                      widget.onProfileTap!();
-                    } else {
-                      _showEditProfileDialog();
-                    }
-                  },
-                  child: CircleAvatar(
-                    radius: 19,
-                    backgroundColor: AppColors.mintAccentBg,
-                    child: CircleAvatar(
-                      radius: 17,
-                      backgroundColor: AppColors.peachAccentBg,
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 22,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          const SizedBox(width: 16),
         ],
       ),
       body: _isLoading
@@ -1796,6 +1781,38 @@ class ProfileScreenState extends State<ProfileScreen> {
                             ],
                           ),
                         ),
+                        _buildSettingsTile(
+                          icon: Icons.translate_rounded,
+                          title: AppStrings.t('common.language'),
+                          subtitle: 'Bahasa Indonesia / English',
+                          onTap: _showLanguagePicker,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                AppStrings.language == 'en' ? 'English' : 'Indonesia',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
+                            ],
+                          ),
+                        ),
+                        _buildSwitchTile(
+                          icon: Icons.battery_saver_rounded,
+                          title: AppStrings.t('profile.battery_saver'),
+                          subtitle: AppStrings.t('profile.battery_saver_sub'),
+                          value: !GlassCard.blurEnabled,
+                          onChanged: (val) async {
+                            GlassCard.blurEnabled = !val;
+                            setState(() {});
+                            await DbHelper.instance.setSetting('battery_saver', val.toString());
+                          },
+                        ),
                         _buildSwitchTile(
                           icon: Icons.vibration_rounded,
                           title: 'Sentuhan Haptik & Suara',
@@ -1863,152 +1880,138 @@ class ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
+      ),
     );
   }
 
   Widget _buildUserProfileCard() {
-    return Container(
+    final paws = _streakDays.clamp(0, 7);
+    return GlassCard(
+      radius: 26,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
       child: Column(
         children: [
-          // Avatar + User Info + Edit Button
           Row(
             children: [
-              Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: AppColors.mintAccentBg,
-                    child: CircleAvatar(
-                      radius: 26,
-                      backgroundColor: AppColors.pastelOrange,
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 34,
-                        color: AppColors.peachText,
-                      ),
-                    ),
+              Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  color: AppColors.accentSoft,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppTheme.isDark
+                        ? const Color(0x33FFFFFF)
+                        : Colors.white,
+                    width: 2.5,
                   ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
+                child: const ClipOval(
+                  child: ShibaMascot(pose: ShibaPose.avatar, size: 58),
+                ),
               ),
               const SizedBox(width: 14),
-
-              // Name and Handle
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            _userName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.onSurface,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.mintAccentBg,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.stars_rounded, size: 12, color: AppColors.primary),
-                              SizedBox(width: 2),
-                              Text(
-                                'Plus',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
                     Text(
-                      '$_userHandle • FinLix Member',
+                      _userName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _userHandle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
                         color: AppColors.textMuted,
                       ),
                     ),
                   ],
                 ),
               ),
-
-              // Edit Pencil Button
               InkWell(
                 onTap: _showEditProfileDialog,
                 borderRadius: BorderRadius.circular(18),
                 child: Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: AppColors.peachSoft,
+                    color: AppColors.accentSoft,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.edit_outlined,
-                    color: AppColors.onSurface,
+                    color: AppColors.accentText,
                     size: 18,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // 3 Dynamic Stats Boxes
+          // Streak jejak kaki (7 hari terakhir)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.accentSoft.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    AppStrings.t('profile.streak',
+                        args: {'n': '$_streakDays'}),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < 7; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Icon(
+                      Icons.pets_rounded,
+                      size: 17,
+                      color: i < paws
+                          ? AppColors.accent
+                          : AppColors.borderStrong,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
           Row(
             children: [
               Expanded(
                 child: _buildStatBox(
-                  value: '$_activePotsCount Kantong',
-                  label: 'Pots Aktif',
+                  value: '$_activePotsCount',
+                  label: AppStrings.t('profile.pots'),
                   valueColor: AppColors.onSurface,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _buildStatBox(
-                  value: '$_streakDays Hari',
-                  label: 'Streak Catat',
+                  value: '$_totalTransactionsCount',
+                  label: AppStrings.t('profile.transactions'),
                   valueColor: AppColors.onSurface,
                 ),
               ),
@@ -2016,8 +2019,8 @@ class ProfileScreenState extends State<ProfileScreen> {
               Expanded(
                 child: _buildStatBox(
                   value: '$_savingsScore%',
-                  label: 'Skor Budget',
-                  valueColor: AppColors.primary,
+                  label: AppStrings.t('profile.score'),
+                  valueColor: AppColors.income,
                 ),
               ),
             ],
@@ -2035,11 +2038,11 @@ class ProfileScreenState extends State<ProfileScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.cardSurface,
+        color: AppColors.cardSurface.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1,
+          color: AppColors.borderStrong,
+          width: 0.8,
         ),
       ),
       child: Column(
@@ -2067,16 +2070,10 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildMembershipBanner() {
-    return Container(
+    return GlassCard(
+      blur: false,
+      radius: 22,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
       child: Row(
         children: [
           Container(
@@ -2139,15 +2136,10 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildGroupCard(List<Widget> items) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
+    return GlassCard(
+      blur: false,
+      radius: 22,
+      padding: EdgeInsets.zero,
       child: Column(
         children: List.generate(items.length, (index) {
           final bool isLast = index == items.length - 1;
@@ -2189,12 +2181,12 @@ class ProfileScreenState extends State<ProfileScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.chipSurface,
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppColors.accentSoft,
+                  borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
                   icon,
-                  color: AppColors.onSurfaceVariant,
+                  color: AppColors.accentText,
                   size: 20,
                 ),
               ),
@@ -2245,12 +2237,12 @@ class ProfileScreenState extends State<ProfileScreen> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.chipSurface,
-              borderRadius: BorderRadius.circular(12),
+              color: AppColors.accentSoft,
+              borderRadius: BorderRadius.circular(13),
             ),
             child: Icon(
               icon,
-              color: AppColors.onSurfaceVariant,
+              color: AppColors.accentText,
               size: 20,
             ),
           ),
@@ -2286,7 +2278,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               height: 26,
               padding: const EdgeInsets.all(2.5),
               decoration: BoxDecoration(
-                color: value ? AppColors.primary : AppColors.borderStrong,
+                color: value ? AppColors.accent : AppColors.borderStrong,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Align(

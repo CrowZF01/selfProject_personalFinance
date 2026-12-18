@@ -3,8 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/account_model.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../widgets/glass_card.dart';
+import '../../widgets/pastel_background.dart';
+import '../../widgets/shiba_mascot.dart';
 
 /// Kelola dompet: saldo tiap dompet, tambah/ubah/hapus, dan transfer antar dompet.
 class WalletsScreen extends StatefulWidget {
@@ -189,7 +194,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00583A),
+                backgroundColor: AppColors.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () async {
@@ -316,7 +321,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00583A),
+                backgroundColor: AppColors.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () async {
@@ -380,169 +385,242 @@ class _WalletsScreenState extends State<WalletsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: AppColors.onSurface),
-        title: Text(
-          'Dompet',
-          style: TextStyle(
-            color: AppColors.onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
+    return PastelBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          iconTheme: IconThemeData(color: AppColors.onSurface),
+          title: Text(
+            AppStrings.t('wallets.title'),
+            style: TextStyle(
+              color: AppColors.onSurface,
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
-      ),
-      body: _loading
-          ? Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
-                _buildTotalCard(),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _showAccountDialog(),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Tambah Dompet'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00583A),
-                          foregroundColor: Colors.white,
+        body: _loading
+            ? Center(child: CircularProgressIndicator(color: AppColors.accent))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                children: [
+                  _buildTotalCard(),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.onSurface,
+                            side: BorderSide(color: AppColors.borderStrong),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          onPressed: () => _showAccountDialog(),
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: Text(AppStrings.t('wallets.add')),
                         ),
-                        onPressed: _accounts.length < 2 ? null : _showTransferDialog,
-                        icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                        label: const Text('Transfer'),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.accent,
+                            foregroundColor: AppColors.accentText,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          onPressed:
+                              _accounts.length < 2 ? null : _showTransferDialog,
+                          icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                          label: Text(AppStrings.t('wallets.transfer')),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  for (var i = 0; i < _accounts.length; i++)
+                    _buildAccountTile(_accounts[i], i),
+                  if (_transfers.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      AppStrings.t('wallets.history'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textMuted,
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    ..._transfers.take(30).map(_buildTransferTile),
                   ],
-                ),
-                const SizedBox(height: 16),
-                ..._accounts.map(_buildAccountTile),
-                if (_transfers.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  Text(
-                    'Riwayat Transfer',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._transfers.take(30).map(_buildTransferTile),
                 ],
-              ],
-            ),
+              ),
+      ),
     );
   }
 
   Widget _buildTotalCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.mintSoft,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.mintSoftBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return GlassCard(
+      radius: 26,
+      padding: const EdgeInsets.fromLTRB(18, 18, 12, 14),
+      child: Row(
         children: [
-          Text(
-            'Total Saldo (${_accounts.length} dompet)',
-            style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            AppFormatters.formatCurrency(_total),
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: _total < 0 ? AppColors.expense : AppColors.primary,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppStrings.t('wallets.total_n',
+                      args: {'n': '${_accounts.length}'}),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    AppFormatters.formatCurrency(_total),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: _total < 0
+                          ? AppColors.expense
+                          : AppColors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
+          const ShibaMascot(pose: ShibaPose.sleepy, size: 86),
         ],
       ),
     );
   }
 
-  Widget _buildAccountTile(AccountModel a) {
+  static const List<Color> _tileTints = [
+    Color(0xFFFFE2C2), // aprikot
+    Color(0xFFFFD6DF), // pink
+    Color(0xFFFFF0C2), // mentega
+    Color(0xFFDDEFD9), // sage
+  ];
+
+  Widget _buildAccountTile(AccountModel a, int index) {
     final bal = _balances[a.id] ?? 0;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-          onTap: () => _showAccountDialog(existing: a),
-          leading: Text(a.emoji, style: const TextStyle(fontSize: 26)),
-          title: Text(
-            a.name,
-            style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.onSurface),
-          ),
-          subtitle: Text(
-            'Saldo awal ${AppFormatters.formatCurrency(a.openingBalance)}',
-            style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-          ),
-          trailing: Text(
-            AppFormatters.formatCurrency(bal),
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-              color: bal < 0 ? AppColors.expense : AppColors.onSurface,
+    final tint = _tileTints[index % _tileTints.length];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GlassCard(
+        blur: false,
+        radius: 22,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        onTap: () => _showAccountDialog(existing: a),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppTheme.isDark ? tint.withValues(alpha: 0.22) : tint,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(a.emoji, style: const TextStyle(fontSize: 24)),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    a.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${AppStrings.t('wallets.opening')} ${AppFormatters.formatCurrency(a.openingBalance)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              AppFormatters.formatCurrency(bal),
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: bal < 0 ? AppColors.expense : AppColors.onSurface,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildTransferTile(TransferModel t) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-          dense: true,
-          leading: Icon(Icons.swap_horiz_rounded, color: AppColors.primary),
-          title: Text(
-            '${_nameOf(t.fromAccountId)} → ${_nameOf(t.toAccountId)}',
-            style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.onSurface),
-          ),
-          subtitle: Text(
-            '${DateFormat('d MMM yyyy, HH:mm').format(t.date)}'
-            '${(t.note != null && t.note!.isNotEmpty) ? ' · ${t.note}' : ''}',
-            style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                AppFormatters.formatCurrency(t.amount),
-                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.onSurface),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GlassCard(
+        blur: false,
+        radius: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.swap_horiz_rounded, color: AppColors.accent),
+            title: Text(
+              '${_nameOf(t.fromAccountId)} → ${_nameOf(t.toAccountId)}',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.onSurface,
               ),
-              IconButton(
-                icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textMuted),
-                onPressed: () => _confirmDeleteTransfer(t),
-              ),
-            ],
+            ),
+            subtitle: Text(
+              '${DateFormat('d MMM yyyy, HH:mm').format(t.date)}'
+              '${(t.note != null && t.note!.isNotEmpty) ? ' · ${t.note}' : ''}',
+              style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  AppFormatters.formatCurrency(t.amount),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.delete_outline_rounded,
+                      size: 20, color: AppColors.textMuted),
+                  onPressed: () => _confirmDeleteTransfer(t),
+                ),
+              ],
+            ),
           ),
         ),
       ),

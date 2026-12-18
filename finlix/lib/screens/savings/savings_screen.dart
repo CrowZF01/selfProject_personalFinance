@@ -4,6 +4,12 @@ import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/savings_goal_model.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../widgets/glass_card.dart';
+import '../../widgets/pastel_background.dart';
+import '../../widgets/pot_jar.dart';
+import '../../widgets/shiba_mascot.dart';
+import '../../widgets/sticker_icon.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
 
@@ -70,102 +76,43 @@ class SavingsScreenState extends State<SavingsScreen> {
 
     final double overallProgress = totalTarget > 0 ? (totalSaved / totalTarget).clamp(0.0, 1.0) : 0.0;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return PastelBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         titleSpacing: 16,
         title: Row(
           children: [
-            // App Logo Icon (Wallet -> Home)
-            Tooltip(
-              message: 'Home',
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: widget.onHomeTap,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.mintSoft,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.mintSoftBorder,
-                        width: 1,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
+            GestureDetector(
+              onTap: widget.onHomeTap,
+              child: const ShibaMascot(pose: ShibaPose.avatar, size: 34),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'FINLIX',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: AppColors.textMuted,
-                  ),
+            Flexible(
+              child: Text(
+                AppStrings.t('pots.title'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSurface,
                 ),
-                Text(
-                  'Pots & Goals',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
         actions: [
-          // Notification Bell Button
           NotificationBellButton(onNavigateTab: widget.onNavigateTab),
           const SizedBox(width: 8),
-
-          // Profile Avatar (Tap -> Profile)
           Padding(
             padding: const EdgeInsets.only(right: 16.0),
-            child: Tooltip(
-              message: 'Profile',
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: widget.onProfileTap,
-                  child: CircleAvatar(
-                    radius: 19,
-                    backgroundColor: AppColors.mintAccentBg,
-                    child: CircleAvatar(
-                      radius: 17,
-                      backgroundColor: AppColors.pastelOrange,
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 22,
-                        color: AppColors.peachText,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            child: GestureDetector(
+              onTap: widget.onProfileTap,
+              child: const StickerIcon('nav_profile', size: 26),
             ),
           ),
         ],
@@ -208,6 +155,11 @@ class SavingsScreenState extends State<SavingsScreen> {
                       else
                         _buildPotsGrid(),
 
+                      if (_goals.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        _buildShibaNote(),
+                      ],
+
                       // Bottom padding for floating navigation bar
                       const SizedBox(height: 90),
                     ],
@@ -215,6 +167,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                 ),
               ),
             ),
+      ),
     );
   }
 
@@ -223,16 +176,9 @@ class SavingsScreenState extends State<SavingsScreen> {
     required double totalTarget,
     required double overallProgress,
   }) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
+      radius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -243,7 +189,7 @@ class SavingsScreenState extends State<SavingsScreen> {
               Row(
                 children: [
                   Text(
-                    'TOTAL SAVINGS',
+                    AppStrings.t('pots.total_savings'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -255,15 +201,15 @@ class SavingsScreenState extends State<SavingsScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: AppColors.mintAccentBg,
+                      color: AppColors.accentSoft,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      '${_goals.length} ${_goals.length == 1 ? "Pot" : "Pots"}',
+                      AppStrings.t('pots.n_pots', args: {'n': '${_goals.length}'}),
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                        color: AppColors.accentText,
                       ),
                     ),
                   ),
@@ -277,11 +223,11 @@ class SavingsScreenState extends State<SavingsScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF7ED9AC),
+                    color: AppColors.accent,
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.15),
+                        color: AppColors.accent.withValues(alpha: 0.35),
                         blurRadius: 4,
                         offset: const Offset(0, 2),
                       ),
@@ -289,19 +235,19 @@ class SavingsScreenState extends State<SavingsScreen> {
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: const [
+                    children: [
                       Icon(
                         Icons.add_rounded,
                         size: 16,
-                        color: Color(0xFF00583A),
+                        color: AppColors.accentText,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
-                        'New Pot',
+                        AppStrings.t('pots.new'),
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF00583A),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.accentText,
                         ),
                       ),
                     ],
@@ -340,7 +286,7 @@ class SavingsScreenState extends State<SavingsScreen> {
               const SizedBox(width: 10),
               if (totalTarget > 0)
                 Text(
-                  '${(overallProgress * 100).toStringAsFixed(0)}% of goal',
+                  AppStrings.t('pots.of_goal', args: {'pct': (overallProgress * 100).toStringAsFixed(0)}),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -358,7 +304,7 @@ class SavingsScreenState extends State<SavingsScreen> {
               value: overallProgress,
               minHeight: 7,
               backgroundColor: AppColors.trackSurface,
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+              valueColor: AlwaysStoppedAnimation<Color>(AppColors.accent),
             ),
           ),
           const SizedBox(height: 8),
@@ -368,7 +314,7 @@ class SavingsScreenState extends State<SavingsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Target: ${AppFormatters.formatCurrency(totalTarget)}',
+                '${AppStrings.t('pots.target')}: ${AppFormatters.formatCurrency(totalTarget)}',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
@@ -377,8 +323,8 @@ class SavingsScreenState extends State<SavingsScreen> {
               ),
               Text(
                 totalTarget > totalSaved
-                    ? '${AppFormatters.formatCurrency(totalTarget - totalSaved)} needed'
-                    : 'All Goals Funded! 🎉',
+                    ? AppStrings.t('pots.needed', args: {'amount': AppFormatters.formatCurrency(totalTarget - totalSaved)})
+                    : AppStrings.t('pots.all_funded'),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -393,24 +339,18 @@ class SavingsScreenState extends State<SavingsScreen> {
   }
 
   Widget _buildRoundUpsCard() {
-    return Container(
+    return GlassCard(
+      blur: false,
+      radius: 22,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
       child: Row(
         children: [
           // Refresh Icon
           Container(
             width: 38,
             height: 38,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFE5D9),
+            decoration: BoxDecoration(
+              color: AppColors.accentSoft,
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -427,7 +367,7 @@ class SavingsScreenState extends State<SavingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Round to Emergency Fund',
+                  AppStrings.t('pots.roundup_title'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -436,7 +376,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Spare change auto-saved on every purchase',
+                  AppStrings.t('pots.roundup_body'),
                   style: TextStyle(
                     fontSize: 11,
                     color: AppColors.peachText,
@@ -459,7 +399,7 @@ class SavingsScreenState extends State<SavingsScreen> {
               height: 28,
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: _isRoundUpsEnabled ? const Color(0xFF7ED9AC) : AppColors.borderStrong,
+                color: _isRoundUpsEnabled ? AppColors.accent : AppColors.borderStrong,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Align(
@@ -475,7 +415,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                       ? Icon(
                           Icons.check_rounded,
                           size: 14,
-                          color: AppColors.primary,
+                          color: AppColors.accentText,
                         )
                       : null,
                 ),
@@ -495,7 +435,7 @@ class SavingsScreenState extends State<SavingsScreen> {
           text: TextSpan(
             children: [
               TextSpan(
-                text: 'Your Savings Pots ',
+                text: '${AppStrings.t('pots.your_pots')} ',
                 style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
@@ -522,7 +462,7 @@ class SavingsScreenState extends State<SavingsScreen> {
             ),
             const SizedBox(width: 4),
             Text(
-              'Target: ${_formatCompact(totalTarget)}',
+              '${AppStrings.t('pots.target')}: ${_formatCompact(totalTarget)}',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -536,71 +476,56 @@ class SavingsScreenState extends State<SavingsScreen> {
   }
 
   Widget _buildEmptyPotsState() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: AppColors.mintSoft,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.mintSoftBorder, width: 1.5),
-            ),
-            child: Icon(
-              Icons.savings_rounded,
-              color: AppColors.primary,
-              size: 28,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'No Savings Pots Yet',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.onSurface,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Start saving for your dreams! Create separate pots for emergencies, travel, gadgets, or personal goals.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textMuted,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 18),
-          ElevatedButton.icon(
-            onPressed: _showCreatePotModal,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+    return GlassCard(
+      radius: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ShibaMascot(pose: ShibaPose.sleepy, size: 130),
+            const SizedBox(height: 10),
+            Text(
+              AppStrings.t('pots.empty_title'),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.onSurface,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
             ),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text(
-              'Create First Pot',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            const SizedBox(height: 6),
+            Text(
+              AppStrings.t('pots.empty_body'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textMuted,
+                height: 1.4,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: _showCreatePotModal,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.accentText,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(
+                AppStrings.t('pots.create_first'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -633,110 +558,59 @@ class SavingsScreenState extends State<SavingsScreen> {
     return Column(children: rows);
   }
 
+  static const List<Color> _jarColors = [
+    Color(0xFFFFB27A), // aprikot
+    Color(0xFFF58FA8), // pink
+    Color(0xFFF1CE63), // mentega
+    Color(0xFF8CC7A1), // sage
+    Color(0xFF8DB8E0), // langit
+    Color(0xFFB99AE0), // lavender
+  ];
+
+  Color _jarColor(SavingsGoalModel goal) {
+    final key = goal.id ?? goal.title.hashCode;
+    return _jarColors[key.abs() % _jarColors.length];
+  }
+
   Widget _buildPotCard({required SavingsGoalModel goal}) {
     final bool isCompleted = goal.isCompleted;
-    final double progress = goal.progress;
     final double percent = goal.progressPercent;
     final remaining = goal.remainingAmount;
 
-    // Menentukan tema warna berdasarkan completion & index
-    final Color progressColor = isCompleted
-        ? AppColors.primary
-        : (percent >= 70 ? AppColors.primary : AppColors.peachText);
-
-    final Color borderColor = isCompleted
-        ? const Color(0xFF7ED9AC)
-        : (percent >= 70 ? AppColors.mintAccentBg : const Color(0xFFF2DDD0));
-
-    final Color badgeBg = isCompleted
-        ? AppColors.mintAccentBg
-        : (percent >= 70 ? const Color(0xFFE0E7FE) : const Color(0xFFFFE4D6));
-
-    final Color badgeText = isCompleted
-        ? AppColors.primary
-        : (percent >= 70 ? const Color(0xFF4338CA) : const Color(0xFFC2410C));
-
-    String targetDateText = 'No date';
+    String targetDateText = AppStrings.t('pots.no_date');
     if (goal.targetDate != null) {
       targetDateText = DateFormat('MMM yyyy').format(goal.targetDate!);
     }
 
-    return InkWell(
+    return GlassCard(
+      blur: false,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       onTap: () => _showPotActionsModal(goal),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: AppColors.cardSurface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: borderColor,
-            width: 1.3,
+      child: Column(
+        children: [
+          PotJar(
+            progress: goal.progress,
+            liquid: _jarColor(goal),
+            size: 92,
+            child: Text(goal.emoji, style: const TextStyle(fontSize: 22)),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
+          const SizedBox(height: 8),
+          Text(
+            goal.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.onSurface,
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top row: Emoji avatar + Percentage badge
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: isCompleted
-                        ? AppColors.mintAccentBg
-                        : AppColors.peachSoft,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    goal.emoji,
-                    style: const TextStyle(fontSize: 19),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    isCompleted ? '100% ✓' : '${percent.toStringAsFixed(0)}%',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: badgeText,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // Pot Title
-            Text(
-              goal.title,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.onSurface,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-
-            // Amounts
-            Row(
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
@@ -744,69 +618,112 @@ class SavingsScreenState extends State<SavingsScreen> {
                   AppFormatters.formatCompact(goal.currentAmount),
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     color: AppColors.onSurface,
                   ),
                 ),
                 const SizedBox(width: 3),
-                Flexible(
-                  child: Text(
-                    '/ ${AppFormatters.formatCompact(goal.targetAmount)}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: isCompleted ? AppColors.primary : AppColors.textMuted,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-
-            // Progress Bar
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 5,
-                backgroundColor: AppColors.trackSurface,
-                valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Bottom Stats
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
                 Text(
-                  isCompleted ? 'Goal Reached!' : '${AppFormatters.formatCompact(remaining)} left',
+                  '/ ${AppFormatters.formatCompact(goal.targetAmount)}',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: isCompleted ? FontWeight.w700 : FontWeight.w500,
-                    color: isCompleted ? AppColors.primary : AppColors.textMuted,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
                   ),
                 ),
-                if (isCompleted)
-                  Icon(
-                    Icons.check_circle_outline_rounded,
-                    size: 15,
-                    color: AppColors.primary,
-                  )
-                else
-                  Text(
-                    targetDateText,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.peachText,
-                    ),
-                  ),
               ],
             ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isCompleted
+                      ? AppColors.income.withValues(alpha: 0.16)
+                      : AppColors.accentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  isCompleted
+                      ? AppStrings.t('pots.reached')
+                      : '${percent.toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: isCompleted ? AppColors.income : AppColors.accentText,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Text(
+                    isCompleted
+                        ? ''
+                        : AppStrings.t('pots.left',
+                            args: {'amount': AppFormatters.formatCompact(remaining)}),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (!isCompleted) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                targetDateText,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.peachText,
+                ),
+              ),
+            ),
           ],
-        ),
+        ],
+      ),
+    );
+  }
+
+  /// Kartu shiba duduk di bawah daftar pot: senang bila ada target yang tercapai.
+  Widget _buildShibaNote() {
+    final done = _goals.where((g) => g.isCompleted).length;
+    return GlassCard(
+      radius: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          ShibaMascot(
+            pose: done > 0 ? ShibaPose.celebrate : ShibaPose.sit,
+            size: 72,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              done > 0
+                  ? AppStrings.t('pots.note_done', args: {'n': '$done'})
+                  : AppStrings.t('pots.note_keep'),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+                color: AppColors.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

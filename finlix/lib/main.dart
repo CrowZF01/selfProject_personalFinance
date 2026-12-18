@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+import 'core/database/db_helper.dart';
 import 'core/l10n/app_strings.dart';
+import 'widgets/glass_card.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/main_screen.dart';
 
@@ -22,6 +24,11 @@ void main() async {
   await AppFormatters.init();
   await AppTheme.init();
   await AppStrings.init();
+  try {
+    // Mode hemat baterai: matikan blur kaca agar ringan di HP kelas bawah.
+    final saver = await DbHelper.instance.getSetting('battery_saver');
+    GlassCard.blurEnabled = saver != 'true';
+  } catch (_) {}
 
   runApp(const FinlixApp());
 }
