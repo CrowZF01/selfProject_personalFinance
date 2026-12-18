@@ -1,6 +1,9 @@
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'core/database/db_helper.dart';
@@ -23,7 +26,15 @@ void main() async {
 
   await AppFormatters.init();
   await AppTheme.init();
+  await initializeDateFormatting();
   await AppStrings.init();
+  // Format tanggal (nama bulan/hari) mengikuti bahasa aplikasi, juga saat bahasa diganti.
+  void applyDateLocale() {
+    Intl.defaultLocale = AppStrings.language == 'en' ? 'en_US' : 'id_ID';
+  }
+
+  applyDateLocale();
+  AppStrings.languageNotifier.addListener(applyDateLocale);
   try {
     // Mode hemat baterai: matikan blur kaca agar ringan di HP kelas bawah.
     final saver = await DbHelper.instance.getSetting('battery_saver');
@@ -51,6 +62,14 @@ class FinlixApp extends StatelessWidget {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+            // Kalender, tombol OK/Batal, dll. mengikuti bahasa aplikasi.
+            locale: Locale(AppStrings.language),
+            supportedLocales: const [Locale('id'), Locale('en')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             home: const MainScreen(),
           );
         },

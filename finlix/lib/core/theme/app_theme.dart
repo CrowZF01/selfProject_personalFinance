@@ -38,7 +38,7 @@ class AppTheme {
   }
 
   static ThemeData get lightTheme {
-    return ThemeData(
+    return _decorate(ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       fontFamily: fontFamily,
@@ -82,12 +82,12 @@ class AppTheme {
           side: BorderSide(color: AppColors.borderSubtle, width: 1.2),
         ),
       ),
-    );
+    ), dark: false);
   }
 
   /// Mode gelap: shiba black and tan (arang hangat + aksen cokelat muda).
   static ThemeData get darkTheme {
-    return ThemeData(
+    return _decorate(ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       fontFamily: fontFamily,
@@ -130,6 +130,81 @@ class AppTheme {
           borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: Color(0xFF3A312D), width: 1.2),
         ),
+      ),
+    ), dark: true);
+  }
+
+  /// Gaya bersama dialog, sheet, kolom isian, tombol, dan pemilih tanggal agar selaras
+  /// dengan tema shiba (dialog/modal lama otomatis ikut tanpa diubah satu per satu).
+  static ThemeData _decorate(ThemeData t, {required bool dark}) {
+    final Color surface = dark ? const Color(0xFF2A2320) : const Color(0xFFFFF8EE);
+    final Color border = dark ? const Color(0xFF4A3F39) : const Color(0xFFEBCDB5);
+    final Color accent = dark ? const Color(0xFFE8A062) : const Color(0xFFC98445);
+    final Color primary = dark ? const Color(0xFFC98445) : const Color(0xFFA86536);
+    final shape16 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+
+    OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: c, width: w),
+        );
+
+    return t.copyWith(
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: false,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: dark ? const Color(0xFF241E1B) : Colors.white.withValues(alpha: 0.7),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: field(border),
+        enabledBorder: field(border),
+        focusedBorder: field(accent, 1.6),
+        errorBorder: field(const Color(0xFFB33F55)),
+        focusedErrorBorder: field(const Color(0xFFB33F55), 1.6),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: shape16,
+          textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: accent,
+          shape: shape16,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: dark ? const Color(0xFFF6EEE7) : const Color(0xFF4A3A3C),
+          side: BorderSide(color: border),
+          shape: shape16,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: shape16,
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        headerBackgroundColor: primary,
+        headerForegroundColor: Colors.white,
       ),
     );
   }

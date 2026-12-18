@@ -68,7 +68,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1)); // latar bergerak terus-menerus: jangan pumpAndSettle
       expect(find.byType(ShibaMascot), findsNWidgets(ShibaPose.values.length));
       expect(find.text('kaca'), findsOneWidget);
       expect(find.text('solid'), findsOneWidget);

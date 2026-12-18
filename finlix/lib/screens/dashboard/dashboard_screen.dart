@@ -1327,19 +1327,6 @@ class DashboardScreenState extends State<DashboardScreen> {
                                 : selectedDate),
                         firstDate: DateTime(2020),
                         lastDate: DateTime(2035),
-                        builder: (pickerCtx, child) {
-                          return Theme(
-                            data: Theme.of(pickerCtx).copyWith(
-                              colorScheme: ColorScheme.light(
-                                primary: AppColors.primary,
-                                onPrimary: Colors.white,
-                                surface: AppColors.background,
-                                onSurface: AppColors.onSurface,
-                              ),
-                            ),
-                            child: child!,
-                          );
-                        },
                       );
                       if (picked != null) {
                         setState(() {
