@@ -6,6 +6,12 @@ import '../../core/database/db_helper.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/account_model.dart';
 import '../../models/transaction_model.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_motion.dart';
+import '../../widgets/glass_card.dart';
+import '../../widgets/pastel_background.dart';
+import '../../widgets/shiba_mascot.dart';
+import '../../widgets/sticker_icon.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final TransactionModel? initialTransaction;
@@ -87,7 +93,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return list
         .map((c) => {
               'id': c.id,
-              'label': c.name,
+              'label': AppStrings.category(c.id, fallback: c.name),
               'icon': c.icon,
               'color': c.color,
               'bgColor': _isExpense
@@ -156,15 +162,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Edit Note / Description',
+        title: Text(
+          AppStrings.t('add.note_title'),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
         content: TextField(
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: 'Enter description...',
+            hintText: AppStrings.t('add.note_field'),
             filled: true,
             fillColor: AppColors.cardSurface,
             border: OutlineInputBorder(
@@ -180,11 +186,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
+            child: Text(AppStrings.t('common.cancel'),
+                style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00583A),
+              backgroundColor: AppColors.accent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () {
@@ -194,7 +201,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               });
               Navigator.pop(context);
             },
-            child: const Text('Save', style: TextStyle(color: Colors.white)),
+            child: Text(AppStrings.t('common.save'),
+                style: TextStyle(
+                    color: AppColors.accentText, fontWeight: FontWeight.w800)),
           ),
         ],
       ),
@@ -208,9 +217,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final check = DateTime(date.year, date.month, date.day);
 
     if (check == today) {
-      return 'Today';
+      return AppStrings.t('common.today');
     } else if (check == yesterday) {
-      return 'Yesterday';
+      return AppStrings.t('common.yesterday');
     } else if (check.year == now.year) {
       return DateFormat('d MMM').format(date);
     } else {
@@ -263,7 +272,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final parsedAmount = double.tryParse(_amount.replaceAll(',', ''));
     if (parsedAmount == null || parsedAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan nominal uang yang valid')),
+        SnackBar(content: Text(AppStrings.t('add.invalid_amount'))),
       );
       return;
     }
@@ -290,9 +299,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Transaksi berhasil diperbarui!'),
-              backgroundColor: Color(0xFF00583A),
+            SnackBar(
+              content: Text(AppStrings.t('add.updated')),
+              backgroundColor: AppColors.income,
             ),
           );
           Navigator.pop(context, true);
@@ -312,9 +321,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Transaksi berhasil disimpan!'),
-              backgroundColor: Color(0xFF00583A),
+            SnackBar(
+              content: Text(AppStrings.t('add.saved')),
+              backgroundColor: AppColors.income,
             ),
           );
           Navigator.pop(context, true);
@@ -324,7 +333,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal menyimpan: $e'),
+            content: Text(AppStrings.t('add.save_failed', args: {'e': '$e'})),
             backgroundColor: AppColors.expense,
           ),
         );
@@ -339,421 +348,317 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     _selectedDate ??= DateTime.now();
-    final curDate = selectedDate;
-    final now = DateTime.now();
-    final isCustomDate = curDate.year != now.year ||
-        curDate.month != now.month ||
-        curDate.day != now.day;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12.0),
-          child: IconButton(
-            icon: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColors.borderStrong,
-                  width: 1,
-                ),
-              ),
-              child: Icon(
-                Icons.chevron_left_rounded,
-                color: AppColors.onSurface,
-                size: 22,
-              ),
-            ),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ),
-        title: Text(
-          widget.initialTransaction != null ? 'Edit Transaction' : 'Add Transaction',
-          style: TextStyle(
-            color: AppColors.onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        actions: [
-          // Date Selector Pill (Clickable)
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: _pickDate,
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                margin: const EdgeInsets.only(right: 8),
-                decoration: BoxDecoration(
-                  color: isCustomDate ? AppColors.mintSoft : AppColors.cardSurfaceAlt,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isCustomDate ? AppColors.primary : AppColors.borderStrong,
-                    width: 1.1,
+    return PastelBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTypeSegmentSwitcher(),
+                      const SizedBox(height: 12),
+                      _buildAmountCard(),
+                      if (_accounts.length > 1) ...[
+                        const SizedBox(height: 14),
+                        _buildAccountChips(),
+                      ],
+                      const SizedBox(height: 14),
+                      Text(
+                        AppStrings.t('add.category'),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _buildCategoryGrid(),
+                    ],
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      size: 13,
-                      color: isCustomDate ? AppColors.primary : AppColors.peachText,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      _formatDateLabel(curDate),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isCustomDate ? AppColors.primary : AppColors.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
               ),
-            ),
+              _buildBottomPanel(),
+            ],
           ),
-
-          // Profile Avatar
-          Padding(
-            padding: const EdgeInsets.only(right: 16.0),
-            child: CircleAvatar(
-              radius: 17,
-              backgroundColor: AppColors.mintAccentBg,
-              child: CircleAvatar(
-                radius: 15,
-                backgroundColor: AppColors.pastelOrange,
-                child: Icon(
-                  Icons.person_rounded,
-                  size: 20,
-                  color: AppColors.peachText,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Expense / Income Segment Switcher
-                    _buildTypeSegmentSwitcher(),
-                    const SizedBox(height: 12),
-
-                    // Amount & Note Card
-                    _buildAmountCard(),
-                    const SizedBox(height: 12),
-
-                    // Pilih dompet (hanya tampil bila punya lebih dari satu)
-                    if (_accounts.length > 1) ...[
-                      _buildAccountChips(),
-                      const SizedBox(height: 12),
-                    ],
-                    const SizedBox(height: 4),
-
-                    // Category Section Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Select Category',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF555555),
-                          ),
-                        ),
-                        Text(
-                          'Horizontal scroll',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textFaint,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Categories Horizontal Scroll List
-                    _buildCategoryChips(),
-                  ],
-                ),
-              ),
-            ),
-
-            // Bottom Numeric Keypad
-            _buildNumericKeypad(),
-          ],
         ),
       ),
     );
   }
 
-  Widget _buildTypeSegmentSwitcher() {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
+  Widget _buildHeader() {
+    final curDate = selectedDate;
+    final now = DateTime.now();
+    final isCustomDate = curDate.year != now.year ||
+        curDate.month != now.month ||
+        curDate.day != now.day;
+    final editing = widget.initialTransaction != null;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          // Expense Button
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _isExpense = true;
-                  _selectedCategoryIndex = 0;
-                  _note = DefaultCategories.expenseCategories.first.name;
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: _isExpense ? AppColors.pastelOrange : Colors.transparent,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: AppColors.peachText,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Expense',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: _isExpense ? FontWeight.w700 : FontWeight.w500,
-                        color: _isExpense ? AppColors.peachText : AppColors.textMuted,
-                      ),
-                    ),
-                  ],
+          GestureDetector(
+            onTap: () => Navigator.pop(context),
+            child: GlassCard(
+              blur: false,
+              radius: 15,
+              padding: EdgeInsets.zero,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(
+                  Icons.chevron_left_rounded,
+                  color: AppColors.onSurface,
+                  size: 26,
                 ),
               ),
             ),
           ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              AppStrings.t(editing ? 'add.edit_title' : 'add.title'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: AppColors.onSurface,
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: _pickDate,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: isCustomDate ? AppColors.accentSoft : AppColors.cardSurface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isCustomDate ? AppColors.accent : AppColors.borderStrong,
+                  width: 1.1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const StickerIcon('act_date', size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    _formatDateLabel(curDate),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-          // Income Button
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _isExpense = false;
-                  _selectedCategoryIndex = 0;
-                  _note = DefaultCategories.incomeCategories.first.name;
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: !_isExpense ? AppColors.mintAccentBg : Colors.transparent,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Income',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: !_isExpense ? FontWeight.w700 : FontWeight.w500,
-                        color: !_isExpense ? AppColors.primary : AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
+  Widget _buildTypeSegmentSwitcher() {
+    Widget seg(String labelKey, bool expense) {
+      final selected = _isExpense == expense;
+      final Color selBg = expense ? AppColors.peachSoftBorder : AppColors.accentSoft;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () {
+            if (_isExpense == expense) return;
+            setState(() {
+              _isExpense = expense;
+              _selectedCategoryIndex = 0;
+              _note = _categories[0]['label'] as String;
+            });
+          },
+          child: AnimatedContainer(
+            duration: AppMotion.fast,
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? selBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              AppStrings.t(labelKey),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: selected
+                    ? (expense ? AppColors.expense : AppColors.accentText)
+                    : AppColors.textMuted,
               ),
             ),
           ),
+        ),
+      );
+    }
+
+    return GlassCard(
+      blur: false,
+      radius: 20,
+      padding: const EdgeInsets.all(4),
+      child: Row(
+        children: [
+          seg('add.expense', true),
+          seg('add.income', false),
         ],
       ),
     );
   }
 
   Widget _buildAmountCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
-      child: Column(
-        children: [
-          // Header: EXPENSE AMOUNT + Wallet Badge
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: _isExpense ? AppColors.peachText : AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _isExpense ? 'EXPENSE AMOUNT' : 'INCOME AMOUNT',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      color: _isExpense ? AppColors.peachText : AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEDE9FE),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFDDD6FE), width: 1),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(
-                      Icons.account_balance_wallet_rounded,
-                      size: 13,
-                      color: Color(0xFF59579A),
-                    ),
-                    SizedBox(width: 4),
+    final Color amountColor = _isExpense ? AppColors.expense : AppColors.income;
+    final walletName = _accounts.isEmpty
+        ? null
+        : _accounts
+            .firstWhere((a) => a.id == _accountId, orElse: () => _accounts.first)
+            .name;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 52),
+          child: GlassCard(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
                     Text(
-                      'Wallet',
+                      AppStrings.t('add.amount'),
                       style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF59579A),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: AppColors.textMuted,
                       ),
                     ),
+                    if (walletName != null)
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.accentSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            walletName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.accentText,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Main Amount Row with blinking green cursor
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                '${AppFormatters.currencySymbol} ',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-              Text(
-                _displayAmount,
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.onSurface,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              Container(
-                width: 2.5,
-                height: 28,
-                margin: const EdgeInsets.only(left: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Note / Description Pill (Tappable to Edit)
-          InkWell(
-            onTap: _showEditNoteDialog,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: AppColors.borderStrong,
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.edit_note_rounded,
-                    size: 18,
-                    color: AppColors.textMuted,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
                     child: Text(
-                      _note,
+                      '${AppFormatters.currencySymbol}$_displayAmount',
                       style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.onSurface,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                        color: amountColor,
                       ),
                     ),
                   ),
-                  const Icon(
-                    Icons.edit_outlined,
-                    size: 14,
-                    color: Color(0xFF9E9E9E),
+                ),
+                const SizedBox(height: 10),
+                InkWell(
+                  onTap: _showEditNoteDialog,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardSurfaceAlt.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.borderStrong),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_note_rounded,
+                            size: 20, color: AppColors.textMuted),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _note,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.onSurface,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          AppStrings.t('add.note_hint'),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.textFaint,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 4,
+          top: 0,
+          child: ShibaMascot(pose: ShibaPose.peek, size: 84),
+        ),
+        Positioned(
+          left: 96,
+          top: 14,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.cardSurface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderStrong),
+            ),
+            child: Text(
+              AppStrings.t('add.how_much'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.onSurface,
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -761,19 +666,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return Row(
       children: [
         Text(
-          'Dompet',
+          AppStrings.t('add.wallet'),
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppColors.textMuted,
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: SizedBox(
-            height: 36,
+            height: 38,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
               itemCount: _accounts.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
@@ -781,23 +687,30 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 final selected = a.id == _accountId;
                 return GestureDetector(
                   onTap: () => setState(() => _accountId = a.id),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: AnimatedContainer(
+                    duration: AppMotion.fast,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: selected ? AppColors.mintSoft : AppColors.cardSurfaceAlt,
-                      borderRadius: BorderRadius.circular(18),
+                      color: selected
+                          ? AppColors.accentSoft
+                          : AppColors.cardSurface,
+                      borderRadius: BorderRadius.circular(19),
                       border: Border.all(
-                        color: selected ? AppColors.primary : AppColors.borderStrong,
-                        width: 1.1,
+                        color: selected
+                            ? AppColors.accent
+                            : AppColors.borderStrong,
+                        width: selected ? 1.6 : 1,
                       ),
                     ),
                     child: Text(
                       '${a.emoji} ${a.name}',
                       style: TextStyle(
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: selected ? AppColors.primary : AppColors.onSurface,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? AppColors.accentText
+                            : AppColors.onSurface,
                       ),
                     ),
                   ),
@@ -810,263 +723,189 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
-  Widget _buildCategoryChips() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: List.generate(_categories.length, (index) {
-          final cat = _categories[index];
-          final bool isSelected = _selectedCategoryIndex == index;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: GestureDetector(
+  Widget _buildCategoryGrid() {
+    final cats = _categories;
+    return LayoutBuilder(
+      builder: (context, c) {
+        const perRow = 4;
+        const gap = 8.0;
+        final cellW = (c.maxWidth - gap * (perRow - 1)) / perRow;
+        return Wrap(
+          spacing: gap,
+          runSpacing: 10,
+          children: List.generate(cats.length, (index) {
+            final cat = cats[index];
+            final selected = _selectedCategoryIndex == index;
+            return GestureDetector(
               onTap: () {
                 setState(() {
                   _selectedCategoryIndex = index;
                   _note = cat['label'] as String;
                 });
               },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? (_isExpense ? AppColors.pastelOrange : AppColors.mintAccentBg)
-                      : AppColors.cardSurface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isSelected
-                        ? (_isExpense ? const Color(0xFFF0C8BC) : const Color(0xFF9FE1C3))
-                        : const Color(0xFFF0DDD0),
-                    width: 1.2,
+              child: SizedBox(
+                width: cellW,
+                child: AnimatedContainer(
+                  duration: AppMotion.fast,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? AppColors.accentSoft
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: selected ? AppColors.accent : Colors.transparent,
+                      width: 1.6,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      AnimatedScale(
+                        duration: AppMotion.fast,
+                        scale: selected ? 1.08 : 1.0,
+                        child: StickerIcon.category(
+                          cat['id'] as String,
+                          size: 46,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        cat['label'] as String,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w600,
+                          color: selected
+                              ? AppColors.accentText
+                              : AppColors.onSurface,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      cat['icon'] as IconData,
-                      size: 16,
-                      color: cat['color'] as Color,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      cat['label'] as String,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                        color: isSelected
-                            ? (_isExpense ? AppColors.peachText : AppColors.primary)
-                            : AppColors.onSurface,
-                      ),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomPanel() {
+    final editing = widget.initialTransaction != null;
+    final gradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        AppColors.accent,
+        Color.lerp(AppColors.accent, const Color(0xFFE08A4A), 0.6)!,
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+      child: GlassCard(
+        blur: false,
+        radius: 26,
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildKeypad(),
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: _isSaving ? null : _saveTransaction,
+              child: Container(
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: gradient,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.accent.withValues(alpha: 0.35),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
                     ),
                   ],
                 ),
+                child: _isSaving
+                    ? SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          color: AppColors.accentText,
+                          strokeWidth: 2.4,
+                        ),
+                      )
+                    : Text(
+                        AppStrings.t(editing ? 'add.update' : 'add.save'),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.accentText,
+                        ),
+                      ),
               ),
             ),
-          );
-        }),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildNumericKeypad() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Row 1: 1, 2, 3, DEL
+  Widget _buildKeypad() {
+    final rows = <List<String>>[
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+      ['7', '8', '9'],
+      [AppFormatters.isIdr ? '000' : '.', '0', 'DEL'],
+    ];
+    return Column(
+      children: [
+        for (var r = 0; r < rows.length; r++) ...[
+          if (r > 0) const SizedBox(height: 6),
           Row(
-            children: [
-              _buildKey('1'),
-              _buildKey('2'),
-              _buildKey('3'),
-              _buildActionKey(
-                icon: Icons.backspace_outlined,
-                iconColor: AppColors.expense,
-                bgColor: AppColors.peachSoftBorder,
-                onTap: () => _onKeyPress('DEL'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-
-          // Row 2: 4, 5, 6, C
-          Row(
-            children: [
-              _buildKey('4'),
-              _buildKey('5'),
-              _buildKey('6'),
-              _buildKey('C', isAction: true),
-            ],
-          ),
-          const SizedBox(height: 6),
-
-          // Row 3 & 4: 7, 8, 9, 0, ., 00 + Tall Save Button
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Left 3 columns
-              Expanded(
-                flex: 3,
-                child: Column(
-                  children: [
-                    // Row 3 (7, 8, 9)
-                    Row(
-                      children: [
-                        _buildKey('7'),
-                        _buildKey('8'),
-                        _buildKey('9'),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    // Row 4 (., 0, 00) or ('000', 0, '00')
-                    Row(
-                      children: [
-                        _buildKey(AppFormatters.isIdr ? '000' : '.'),
-                        _buildKey('0'),
-                        _buildKey('00'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // Right column: Tall Save Button
-              Expanded(
-                flex: 1,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3.0),
-                  child: GestureDetector(
-                    onTap: () async {
-                      await _saveTransaction();
-                    },
-                    child: Container(
-                      height: 98,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF00583A),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF00583A).withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: _isSaving
-                            ? const [
-                                SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.2,
-                                  ),
-                                ),
-                              ]
-                            : [
-                                const Icon(
-                                  Icons.check_rounded,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  widget.initialTransaction != null ? 'Update' : 'Save',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            children: [for (final k in rows[r]) _buildKey(k)],
           ),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _buildKey(String label, {bool isAction = false}) {
+  Widget _buildKey(String label) {
+    final isDel = label == 'DEL';
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3.0),
-        child: InkWell(
-          onTap: () => _onKeyPress(label),
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            height: 46,
-            decoration: BoxDecoration(
-              color: AppColors.cardSurface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: const Color(0xFFF0DDD0),
-                width: 1,
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Material(
+          color: isDel ? AppColors.peachSoftBorder : AppColors.cardSurface,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _onKeyPress(label),
+            onLongPress: isDel ? () => _onKeyPress('C') : null,
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderStrong, width: 0.8),
               ),
-            ),
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: isAction ? AppColors.peachText : AppColors.onSurface,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionKey({
-    required IconData icon,
-    required Color iconColor,
-    required Color bgColor,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3.0),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            height: 46,
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: const Color(0xFFF3C6CF),
-                width: 1,
-              ),
-            ),
-            child: Center(
-              child: Icon(
-                icon,
-                color: iconColor,
-                size: 20,
-              ),
+              child: isDel
+                  ? Icon(Icons.backspace_outlined,
+                      size: 21, color: AppColors.expense)
+                  : Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
             ),
           ),
         ),

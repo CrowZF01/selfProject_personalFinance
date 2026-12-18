@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/data/default_categories.dart';
 import '../../core/database/db_helper.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/budget_period.dart';
 import '../../core/utils/formatters.dart';
+import '../../models/category_model.dart';
 import '../../models/transaction_model.dart';
 import '../../widgets/animated_amount.dart';
 import '../../widgets/fade_in_slide.dart';
+import '../../widgets/glass_card.dart';
+import '../../widgets/pastel_background.dart';
+import '../../widgets/shiba_mascot.dart';
+import '../../widgets/sticker_icon.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
 import '../transactions/add_transaction_screen.dart';
@@ -178,7 +184,9 @@ class DashboardScreenState extends State<DashboardScreen> {
         final cat = DefaultCategories.byId(tx.categoryId);
         final titleMatch = tx.title.toLowerCase().contains(query);
         final noteMatch = tx.note?.toLowerCase().contains(query) ?? false;
-        final catMatch = cat?.name.toLowerCase().contains(query) ?? false;
+        final catMatch = cat != null &&
+            (cat.name.toLowerCase().contains(query) ||
+                _categoryLabel(cat).toLowerCase().contains(query));
         if (!titleMatch && !noteMatch && !catMatch) {
           return false;
         }
@@ -200,10 +208,11 @@ class DashboardScreenState extends State<DashboardScreen> {
       grouped[dateKey]!.add(tx);
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return PastelBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         titleSpacing: 16,
@@ -229,17 +238,17 @@ class DashboardScreenState extends State<DashboardScreen> {
                         width: 1,
                       ),
                     ),
-                    child: Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: AppColors.primary,
-                      size: 20,
+                    child: const Padding(
+                      padding: EdgeInsets.all(3),
+                      child: ShibaMascot(pose: ShibaPose.avatar, size: 28),
                     ),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 12),
-            Column(
+            Flexible(
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -253,14 +262,17 @@ class DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 Text(
-                  'Home',
+                  AppStrings.t('home.greeting'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.onSurface,
                   ),
                 ),
               ],
+            ),
             ),
           ],
         ),
@@ -287,11 +299,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     child: CircleAvatar(
                       radius: 17,
                       backgroundColor: AppColors.peachAccentBg,
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 22,
-                        color: AppColors.primary,
-                      ),
+                      child: const StickerIcon('nav_profile', size: 22),
                     ),
                   ),
                 ),
@@ -317,13 +325,9 @@ class DashboardScreenState extends State<DashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Total saldo semua dompet (ketuk untuk kelola dompet)
-                      FadeInSlide(index: 0, child: _buildTotalBalanceCard()),
-                      const SizedBox(height: 12),
-
-                      // Monthly Summary Card
                       FadeInSlide(
-                        index: 1,
-                        child: _buildMonthlySummaryCard(
+                        index: 0,
+                        child: _buildHeroCard(
                           expenses: totalExpense,
                           income: totalIncome,
                           balance: balance,
@@ -382,8 +386,14 @@ class DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
             ),
+    ),
     );
   }
+
+  /// Nama kategori sesuai bahasa aktif.
+  String _categoryLabel(CategoryModel? cat) => cat == null
+      ? AppStrings.t('common.other')
+      : AppStrings.category(cat.id, fallback: cat.name);
 
   Widget _buildFilterActiveBanner() {
     final curDate = selectedDate;
@@ -499,17 +509,17 @@ class DashboardScreenState extends State<DashboardScreen> {
       ),
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isFiltering ? AppColors.mintSoft : AppColors.pastelOrange,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              isFiltering ? '🔍' : '🌱',
-              style: const TextStyle(fontSize: 34),
-            ),
-          ),
+          if (isFiltering)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.mintSoft,
+                shape: BoxShape.circle,
+              ),
+              child: const Text('🔍', style: TextStyle(fontSize: 34)),
+            )
+          else
+            const ShibaMascot(pose: ShibaPose.sleepy, size: 130),
           const SizedBox(height: 16),
           Text(
             titleText,
@@ -698,7 +708,7 @@ class DashboardScreenState extends State<DashboardScreen> {
 
               // Category Filter Button
               _buildFilterChip(
-                label: selectedCat != null ? selectedCat.name : 'Kategori',
+                label: selectedCat != null ? _categoryLabel(selectedCat) : 'Kategori',
                 icon: selectedCat != null ? selectedCat.icon : Icons.tune_rounded,
                 isSelected: selectedCat != null,
                 activeColor: AppColors.primary,
@@ -953,7 +963,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     ...DefaultCategories.expenseCategories.map((cat) {
                       return _buildCategoryOptionTile(
                         ctx: ctx,
-                        title: cat.name,
+                        title: _categoryLabel(cat),
                         icon: cat.icon,
                         color: cat.color,
                         isSelected: _selectedCategoryId == cat.id,
@@ -981,7 +991,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     ...DefaultCategories.incomeCategories.map((cat) {
                       return _buildCategoryOptionTile(
                         ctx: ctx,
-                        title: cat.name,
+                        title: _categoryLabel(cat),
                         icon: cat.icon,
                         color: cat.color,
                         isSelected: _selectedCategoryId == cat.id,
@@ -1347,173 +1357,160 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildTotalBalanceCard() {
-    return Material(
-      color: AppColors.mintSoft,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const WalletsScreen()),
-          );
-          if (mounted) loadData();
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.mintSoftBorder),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.mintAccentBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const Text('👛', style: TextStyle(fontSize: 21)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total Saldo · $_accountCount dompet',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-                    ),
-                    const SizedBox(height: 2),
-                    AnimatedAmount(
-                      value: _totalBalance,
-                      format: AppFormatters.formatCurrency,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: _totalBalance < 0 ? AppColors.expense : AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMonthlySummaryCard({
+  /// Kartu hero: total saldo semua dompet + ringkasan periode terpilih, dengan shiba mengintip.
+  Widget _buildHeroCard({
     required double expenses,
     required double income,
     required double balance,
   }) {
-    final curDate = selectedDate;
-    final daySpecific = isDaySpecific;
-    final yearStr = DateFormat('yyyy').format(curDate);
-    final monthStr = daySpecific
-        ? DateFormat('d MMM').format(curDate)
-        : DateFormat('MMM').format(curDate);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
-      child: Row(
-        children: [
-          // Month Selector Pill (Clickable)
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: _showDateFilterModal,
-              borderRadius: BorderRadius.circular(16),
-              splashColor: AppColors.primary.withValues(alpha: 0.12),
-              highlightColor: AppColors.primary.withValues(alpha: 0.08),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: daySpecific ? AppColors.mintSoft : Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: daySpecific ? AppColors.primary : AppColors.borderStrong,
-                    width: 1.2,
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 76),
+          child: GlassCard(
+            radius: 30,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const WalletsScreen()),
+              );
+              if (mounted) loadData();
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      yearStr,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        color: daySpecific ? AppColors.primary : AppColors.textMuted,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        '${AppStrings.t('home.total_balance')} · ${AppStrings.t('home.wallet_count', args: {'n': '$_accountCount'})}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          monthStr,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: daySpecific ? AppColors.primary : AppColors.onSurface,
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 15,
-                          color: daySpecific ? AppColors.primary : AppColors.onSurface,
-                        ),
-                      ],
+                    const SizedBox(width: 8),
+                    _buildPeriodPill(),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: AnimatedAmount(
+                    value: _totalBalance,
+                    format: AppFormatters.formatCurrency,
+                    style: TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                      color: _totalBalance < 0 ? AppColors.expense : AppColors.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildHeroChip(
+                        label: AppStrings.t('common.in'),
+                        value: income,
+                        background: AppColors.mintAccentBg,
+                        valueColor: AppColors.income,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildHeroChip(
+                        label: AppStrings.t('common.out'),
+                        value: expenses,
+                        background: AppColors.peachSoft,
+                        valueColor: AppColors.expense,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildHeroChip(
+                        label: AppStrings.t('home.balance'),
+                        value: balance,
+                        background: AppColors.chipSurface,
+                        valueColor: AppColors.onSurface,
+                      ),
                     ),
                   ],
                 ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 4,
+          top: 34,
+          child: GlassCard(
+            blur: false,
+            radius: 999,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(
+              AppStrings.t('home.bubble'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onSurface,
               ),
             ),
           ),
-          const SizedBox(width: 8),
+        ),
+        const Positioned(
+          right: 22,
+          top: 0,
+          child: ShibaMascot(pose: ShibaPose.peek, size: 88),
+        ),
+      ],
+    );
+  }
 
-          // Expenses
-          Expanded(
-            child: _buildSummaryColumn(
-              label: 'Expenses',
-              value: expenses,
-              valueColor: AppColors.expense,
+  Widget _buildHeroChip({
+    required String label,
+    required double value,
+    required Color background,
+    required Color valueColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: background.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: AppColors.isDark ? 0.08 : 0.85)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textMuted,
             ),
           ),
-          _buildVerticalDivider(),
-
-          // Income
-          Expanded(
-            child: _buildSummaryColumn(
-              label: 'Income',
-              value: income,
-              valueColor: AppColors.income,
-            ),
-          ),
-          _buildVerticalDivider(),
-
-          // Balance
-          Expanded(
-            child: _buildSummaryColumn(
-              label: 'Balance',
-              value: balance,
-              valueColor: AppColors.onSurface,
+          const SizedBox(height: 1),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: AnimatedAmount(
+              value: value,
+              format: AppFormatters.formatCurrency,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: valueColor,
+              ),
             ),
           ),
         ],
@@ -1521,45 +1518,67 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildSummaryColumn({
-    required String label,
-    required double value,
-    required Color valueColor,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10.5,
-            color: AppColors.textMuted,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: AnimatedAmount(
-            value: value,
-            format: AppFormatters.formatCurrency,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: valueColor,
+  /// Pil pemilih bulan/tanggal (membuka filter tanggal).
+  Widget _buildPeriodPill() {
+    final curDate = selectedDate;
+    final daySpecific = isDaySpecific;
+    final yearStr = DateFormat('yyyy').format(curDate);
+    final monthStr = daySpecific
+        ? DateFormat('d MMM').format(curDate)
+        : DateFormat('MMM').format(curDate);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _showDateFilterModal,
+        borderRadius: BorderRadius.circular(16),
+        splashColor: AppColors.primary.withValues(alpha: 0.12),
+        highlightColor: AppColors.primary.withValues(alpha: 0.08),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: daySpecific ? AppColors.mintSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: daySpecific ? AppColors.primary : AppColors.borderStrong,
+              width: 1.2,
             ),
           ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                yearStr,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: daySpecific ? AppColors.primary : AppColors.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    monthStr,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: daySpecific ? AppColors.primary : AppColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 15,
+                    color: daySpecific ? AppColors.primary : AppColors.onSurface,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildVerticalDivider() {
-    return Container(
-      height: 26,
-      width: 1,
-      color: AppColors.divider,
+      ),
     );
   }
 
@@ -1592,7 +1611,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     text: TextSpan(
                       children: [
                         TextSpan(
-                          text: 'Expenses: ',
+                          text: '${AppStrings.t('common.expense')}: ',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: AppColors.textMuted,
@@ -1615,7 +1634,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       text: TextSpan(
                         children: [
                           TextSpan(
-                            text: 'Income: ',
+                            text: '${AppStrings.t('common.income')}: ',
                             style: TextStyle(
                               fontSize: 11.5,
                               color: AppColors.textMuted,
@@ -1641,15 +1660,10 @@ class DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 2),
 
         // Group Card Container
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: AppColors.borderSubtle,
-              width: 1.2,
-            ),
-          ),
+        GlassCard(
+          blur: false,
+          radius: 22,
+          padding: EdgeInsets.zero,
           child: Column(
             children: List.generate(items.length, (index) {
               final item = items[index];
@@ -1676,11 +1690,6 @@ class DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildTransactionTile(TransactionModel tx) {
     final cat = DefaultCategories.byId(tx.categoryId);
-    final icon = cat?.icon ?? Icons.category_rounded;
-    final iconColor = cat?.color ?? AppColors.peachText;
-    final iconBgColor = (cat != null)
-        ? cat.color.withValues(alpha: 0.18)
-        : AppColors.pastelOrange;
     final bool isExpense = tx.type == TransactionType.expense;
 
     final formattedAmt = (isExpense ? '-' : '+') + AppFormatters.formatCurrency(tx.amount);
@@ -1718,20 +1727,8 @@ class DashboardScreenState extends State<DashboardScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 11.0),
             child: Row(
               children: [
-                // Circle Icon Badge
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: iconBgColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    color: iconColor,
-                    size: 20,
-                  ),
-                ),
+                // Ikon stiker kategori
+                StickerIcon.category(tx.categoryId, size: 42),
                 const SizedBox(width: 14),
 
                 // Title / Note
@@ -1740,7 +1737,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tx.title.isNotEmpty ? tx.title : (cat?.name ?? 'Transaction'),
+                        tx.title.isNotEmpty ? tx.title : _categoryLabel(cat),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -1786,11 +1783,6 @@ class DashboardScreenState extends State<DashboardScreen> {
 
   void _showTransactionDetailModal(TransactionModel tx) {
     final cat = DefaultCategories.byId(tx.categoryId);
-    final icon = cat?.icon ?? Icons.category_rounded;
-    final iconColor = cat?.color ?? AppColors.peachText;
-    final iconBgColor = (cat != null)
-        ? cat.color.withValues(alpha: 0.18)
-        : AppColors.pastelOrange;
     final bool isExpense = tx.type == TransactionType.expense;
     final formattedAmt = (isExpense ? '-' : '+') + AppFormatters.formatCurrency(tx.amount);
     final dateFormatted = DateFormat('EEEE, d MMMM yyyy • HH:mm').format(tx.date);
@@ -1823,22 +1815,14 @@ class DashboardScreenState extends State<DashboardScreen> {
               // Icon & Title & Type
               Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: iconBgColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: iconColor, size: 24),
-                  ),
+                  StickerIcon.category(tx.categoryId, size: 52),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          tx.title.isNotEmpty ? tx.title : (cat?.name ?? 'Transaksi'),
+                          tx.title.isNotEmpty ? tx.title : _categoryLabel(cat),
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -1848,8 +1832,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                         const SizedBox(height: 2),
                         Text(
                           _walletLabel(tx) == null
-                              ? (cat?.name ?? 'Umum')
-                              : '${cat?.name ?? 'Umum'} · ${_walletLabel(tx)}',
+                              ? _categoryLabel(cat)
+                              : '${_categoryLabel(cat)} · ${_walletLabel(tx)}',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AppColors.textMuted,
@@ -1866,7 +1850,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      isExpense ? 'Pengeluaran' : 'Pemasukan',
+                      isExpense ? AppStrings.t('common.expense') : AppStrings.t('common.income'),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,

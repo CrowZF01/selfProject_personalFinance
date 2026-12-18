@@ -6,6 +6,7 @@ import 'savings/savings_screen.dart';
 import 'profile/profile_screen.dart';
 import 'transactions/add_transaction_screen.dart';
 
+import '../core/l10n/app_strings.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_theme.dart';
@@ -78,6 +79,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
       animation: Listenable.merge([
         AppFormatters.currencyNotifier,
         AppTheme.themeNotifier,
+        AppStrings.languageNotifier,
       ]),
       builder: (context, _) {
         final screens = [

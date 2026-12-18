@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import '../core/l10n/app_strings.dart';
 import '../core/theme/app_colors.dart';
+import 'glass_card.dart';
+import 'sticker_icon.dart';
 
+/// Bilah navigasi bawah melayang bergaya kaca: Home, Analitik, [+], Pot, Profil.
+/// Ikon memakai ikon stiker shiba (`nav_*` di `StickerArt`); tombol tengah berwarna aprikot
+/// dengan tanda plus krem.
 class CustomBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -18,50 +24,37 @@ class CustomBottomNavBar extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-        child: Container(
+        child: SizedBox(
           height: 68,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(40),
-            border: Border.all(
-              color: AppColors.borderSubtle,
-              width: 1.2,
+          child: GlassCard(
+            padding: EdgeInsets.zero,
+            radius: 40,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildNavItem(
+                  index: 0,
+                  label: AppStrings.t('nav.home'),
+                  iconKey: 'nav_home',
+                ),
+                _buildNavItem(
+                  index: 1,
+                  label: AppStrings.t('nav.analytics'),
+                  iconKey: 'nav_analytics',
+                ),
+                _buildAddButton(),
+                _buildNavItem(
+                  index: 2,
+                  label: AppStrings.t('nav.pots'),
+                  iconKey: 'nav_pot',
+                ),
+                _buildNavItem(
+                  index: 3,
+                  label: AppStrings.t('nav.profile'),
+                  iconKey: 'nav_profile',
+                ),
+              ],
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: AppColors.isDark ? 0.35 : 0.06),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildNavItem(
-                index: 0,
-                label: 'Home',
-                icon: Icons.account_balance_wallet_rounded,
-              ),
-              _buildNavItem(
-                index: 1,
-                label: 'Analytics',
-                icon: Icons.bar_chart_rounded,
-              ),
-              _buildAddButton(),
-              _buildNavItem(
-                index: 2,
-                label: 'Pots',
-                icon: Icons.savings_outlined,
-                selectedIcon: Icons.savings_rounded,
-              ),
-              _buildNavItem(
-                index: 3,
-                label: 'Profile',
-                icon: Icons.person_outline_rounded,
-                selectedIcon: Icons.person_rounded,
-              ),
-            ],
           ),
         ),
       ),
@@ -71,78 +64,96 @@ class CustomBottomNavBar extends StatelessWidget {
   Widget _buildNavItem({
     required int index,
     required String label,
-    required IconData icon,
-    IconData? selectedIcon,
+    required String iconKey,
   }) {
     final bool isSelected = currentIndex == index;
-    final Color activeColor = AppColors.primary;
-    final Color inactiveColor = AppColors.outline;
+    final Color activeColor =
+        AppColors.isDark ? AppColors.accent : AppColors.accentText;
+    final Color inactiveColor = AppColors.textMuted;
 
     return Expanded(
-      child: InkWell(
-        onTap: () => onTap(index),
-        borderRadius: BorderRadius.circular(30),
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.mintAccentBg : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: label,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: () => onTap(index),
+          borderRadius: BorderRadius.circular(30),
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.accentSoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: isSelected ? 1.0 : 0.55,
+                  child: StickerIcon(iconKey, size: 28),
+                ),
               ),
-              child: Icon(
-                isSelected ? (selectedIcon ?? icon) : icon,
-                color: isSelected ? activeColor : inactiveColor,
-                size: 22,
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isSelected ? activeColor : inactiveColor,
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? activeColor : inactiveColor,
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildAddButton() {
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.35),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+    final colors = AppColors.isDark
+        ? const [Color(0xFFE8A062), Color(0xFFC98445)]
+        : const [Color(0xFFFFDDB5), Color(0xFFF9B97A)];
+    return Semantics(
+      button: true,
+      label: AppStrings.t('add.title'),
+      excludeSemantics: true,
+      child: Container(
+        width: 54,
+        height: 54,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
           ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onAddTap,
-          customBorder: const CircleBorder(),
-          child: const Center(
-            child: Icon(
-              Icons.add_rounded,
-              color: Colors.white,
-              size: 28,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: AppColors.isDark ? 0.25 : 0.9),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFE6AA6E).withValues(alpha: 0.5),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onAddTap,
+            customBorder: const CircleBorder(),
+            child: const Center(child: StickerIcon('nav_add', size: 32)),
           ),
         ),
       ),

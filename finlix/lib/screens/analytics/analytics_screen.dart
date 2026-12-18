@@ -7,8 +7,45 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/budget_period.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/transaction_model.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../widgets/glass_card.dart';
+import '../../widgets/pastel_background.dart';
+import '../../widgets/shiba_mascot.dart';
+import '../../widgets/sticker_icon.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
+
+/// Warna tiap kategori untuk donut, bar, dan daftar (dibuat berbeda satu sama lain).
+Color _catColor(String id) {
+  switch (id) {
+    case 'cat_food':
+      return const Color(0xFFE8935A);
+    case 'cat_coffee':
+      return const Color(0xFFB07A4F);
+    case 'cat_groceries':
+      return const Color(0xFF8DB27A);
+    case 'cat_transport':
+      return const Color(0xFF6FA8C9);
+    case 'cat_bills':
+      return const Color(0xFFE3B94F);
+    case 'cat_shopping':
+      return const Color(0xFFE88AA5);
+    case 'cat_entertainment':
+      return const Color(0xFFA58BD6);
+    case 'cat_savings':
+      return const Color(0xFFF2A98C);
+    case 'cat_salary':
+      return const Color(0xFF5FB88A);
+    case 'cat_freelance':
+      return const Color(0xFF62B5B0);
+    case 'cat_investment':
+      return const Color(0xFF7C94D6);
+    case 'cat_gift':
+      return const Color(0xFFD985C2);
+    default:
+      return const Color(0xFFC98445);
+  }
+}
 
 class AnalyticsScreen extends StatefulWidget {
   final VoidCallback? onHomeTap;
@@ -329,102 +366,43 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     final sortedCategoryEntries = categoryTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return PastelBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         titleSpacing: 16,
         title: Row(
           children: [
-            // App Logo Icon (Wallet -> Home)
-            Tooltip(
-              message: 'Home',
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: widget.onHomeTap,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.mintSoft,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.mintSoftBorder,
-                        width: 1,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
+            GestureDetector(
+              onTap: widget.onHomeTap,
+              child: const ShibaMascot(pose: ShibaPose.avatar, size: 34),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'FINLIX',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: AppColors.textMuted,
-                  ),
+            Flexible(
+              child: Text(
+                AppStrings.t('analytics.title'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSurface,
                 ),
-                Text(
-                  'Analytics',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
         actions: [
-          // Notification Bell Button
           NotificationBellButton(onNavigateTab: widget.onNavigateTab),
           const SizedBox(width: 8),
-
-          // Profile Avatar (Tap -> Profile)
           Padding(
             padding: const EdgeInsets.only(right: 16.0),
-            child: Tooltip(
-              message: 'Profile',
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: widget.onProfileTap,
-                  child: CircleAvatar(
-                    radius: 19,
-                    backgroundColor: AppColors.mintAccentBg,
-                    child: CircleAvatar(
-                      radius: 17,
-                      backgroundColor: AppColors.pastelOrange,
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 22,
-                        color: AppColors.peachText,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            child: GestureDetector(
+              onTap: widget.onProfileTap,
+              child: const StickerIcon('nav_profile', size: 26),
             ),
           ),
         ],
@@ -473,7 +451,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Category Breakdown',
+                              AppStrings.t('analytics.breakdown'),
                               style: TextStyle(
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w700,
@@ -483,15 +461,15 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: AppColors.mintSoft,
+                                color: AppColors.accentSoft,
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Text(
-                                '${sortedCategoryEntries.length} ${sortedCategoryEntries.length == 1 ? "Category" : "Categories"}',
+                                AppStrings.t('analytics.n_cat', args: {'n': '${sortedCategoryEntries.length}'}),
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
+                                  color: AppColors.accentText,
                                 ),
                               ),
                             ),
@@ -512,20 +490,16 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                             final count = categoryCounts[entry.key] ?? 1;
                             final percentage = totalExpense > 0 ? (spent / totalExpense) * 100 : 0.0;
 
-                            final icon = cat?.icon ?? Icons.category_rounded;
-                            final color = cat?.color ?? AppColors.primary;
-                            final name = cat?.name ?? 'Other';
+                            final name = AppStrings.category(entry.key, fallback: cat?.name ?? AppStrings.t('common.other'));
 
                             return _buildCategoryCard(
-                              icon: icon,
-                              iconBgColor: color.withValues(alpha: 0.16),
-                              iconColor: color,
+                              categoryId: entry.key,
                               title: name,
-                              subtitle: '$count ${count == 1 ? "transaction" : "transactions"} • ${percentage.toStringAsFixed(1)}%',
+                              subtitle: '${AppStrings.t('analytics.n_tx', args: {'n': '$count'})} • ${percentage.toStringAsFixed(1)}%',
                               spent: AppFormatters.formatCurrency(spent),
                               total: AppFormatters.formatCurrency(totalExpense),
                               progress: totalExpense > 0 ? (spent / totalExpense) : 0.0,
-                              progressColor: color,
+                              progressColor: _catColor(entry.key),
                             );
                           },
                         ),
@@ -546,6 +520,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
               ),
             ),
+      ),
     );
   }
 
@@ -555,16 +530,9 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     required List<MapEntry<String, double>> sortedCategories,
     required List<TransactionModel> expenseTransactions,
   }) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
+      radius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -573,7 +541,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'SPENDING BREAKDOWN',
+                AppStrings.t('analytics.spending_breakdown'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -594,13 +562,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     _buildChartToggleTab(
                       index: 0,
                       icon: Icons.donut_large_rounded,
-                      label: 'Donut',
+                      label: AppStrings.t('analytics.donut'),
                     ),
                     const SizedBox(width: 3),
                     _buildChartToggleTab(
                       index: 1,
                       icon: Icons.bar_chart_rounded,
-                      label: 'Weekly',
+                      label: AppStrings.t('analytics.weekly_tab'),
                     ),
                   ],
                 ),
@@ -643,7 +611,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.transparent,
+          color: isSelected ? AppColors.accent : Colors.transparent,
           borderRadius: BorderRadius.circular(11),
           boxShadow: isSelected
               ? [
@@ -661,7 +629,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             Icon(
               icon,
               size: 14,
-              color: isSelected ? Colors.white : AppColors.onSurfaceVariant,
+              color: isSelected ? AppColors.accentText : AppColors.onSurfaceVariant,
             ),
             const SizedBox(width: 4),
             Text(
@@ -669,7 +637,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                color: isSelected ? Colors.white : AppColors.onSurfaceVariant,
+                color: isSelected ? AppColors.accentText : AppColors.onSurfaceVariant,
               ),
             ),
           ],
@@ -690,7 +658,9 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     final activeCat = activeEntry != null ? DefaultCategories.byId(activeEntry.key) : null;
     final activeSpent = activeEntry?.value ?? totalExpense;
     final activePercentage = totalExpense > 0 ? (activeSpent / totalExpense) * 100 : 0.0;
-    final activeTitle = activeCat?.name ?? 'Total Spent';
+    final activeTitle = activeEntry != null
+        ? AppStrings.category(activeEntry.key, fallback: activeCat?.name ?? AppStrings.t('common.other'))
+        : AppStrings.t('analytics.total_out');
 
     return Column(
       children: [
@@ -721,8 +691,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   sections: sortedCategories.asMap().entries.map((item) {
                     final index = item.key;
                     final entry = item.value;
-                    final cat = DefaultCategories.byId(entry.key);
-                    final color = cat?.color ?? AppColors.primary;
+                    final color = _catColor(entry.key);
                     final double spent = entry.value;
                     final double percent = totalExpense > 0 ? (spent / totalExpense) * 100 : 0;
                     final isTouched = index == _touchedPieIndex;
@@ -755,13 +724,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    activeCat != null ? activeTitle : 'Total Spent',
+                    activeTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: activeCat?.color ?? AppColors.textMuted,
+                      color: activeEntry != null ? _catColor(activeEntry.key) : AppColors.textMuted,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -780,7 +749,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: activeCat.color,
+                        color: _catColor(activeEntry!.key),
                       ),
                     ),
                 ],
@@ -799,8 +768,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             final index = item.key;
             final entry = item.value;
             final cat = DefaultCategories.byId(entry.key);
-            final color = cat?.color ?? AppColors.primary;
-            final name = cat?.name ?? 'Other';
+            final color = _catColor(entry.key);
+            final name = AppStrings.category(entry.key, fallback: cat?.name ?? AppStrings.t('common.other'));
             final percent = totalExpense > 0 ? (entry.value / totalExpense) * 100 : 0.0;
             final isSelected = index == _touchedPieIndex;
 
@@ -913,7 +882,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   getTooltipItem: (group, groupIndex, rod, rodIndex) {
                     final weekNum = group.x + 1;
                     return BarTooltipItem(
-                      'Week $weekNum\n${AppFormatters.formatCurrency(rod.toY)}',
+                      '${AppStrings.t('analytics.week')} $weekNum\n${AppFormatters.formatCurrency(rod.toY)}',
                       const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -1015,7 +984,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   const SizedBox(width: 4),
                   Text(
                     maxVal > 0
-                        ? 'Peak: Week ${peakWeekIndex + 1} (${AppFormatters.formatCurrency(maxVal)})'
+                        ? '${AppStrings.t('analytics.peak')}: ${AppStrings.t('analytics.week')} ${peakWeekIndex + 1} (${AppFormatters.formatCurrency(maxVal)})'
                         : 'No expenses yet',
                     style: TextStyle(
                       fontSize: 11,
@@ -1395,16 +1364,9 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
         ? Icons.warning_amber_rounded
         : (isNearLimit ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded);
 
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
+      radius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1413,7 +1375,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'TOTAL SPENT THIS MONTH',
+                AppStrings.t('analytics.total_month'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1528,8 +1490,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 color: AppColors.chipSurface,
                 child: Row(
                   children: sortedCategories.map((entry) {
-                    final cat = DefaultCategories.byId(entry.key);
-                    final color = cat?.color ?? AppColors.primary;
+                    final color = _catColor(entry.key);
                     final flex = ((entry.value / totalExpense) * 1000).toInt().clamp(1, 1000);
                     return Expanded(
                       flex: flex,
@@ -1575,37 +1536,18 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Widget _buildEmptyExpenseState() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurfaceAlt,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
-      child: Column(
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      radius: 24,
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: AppColors.mintSoft,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.mintSoftBorder, width: 1.5),
-            ),
-            child: Icon(
-              Icons.query_stats_rounded,
-              color: AppColors.primary,
-              size: 28,
-            ),
-          ),
-          const SizedBox(height: 14),
+          const ShibaMascot(pose: ShibaPose.sleepy, size: 130),
+          const SizedBox(height: 10),
           Text(
-            'No Expenses This Month',
+            AppStrings.t('analytics.empty_title'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -1614,7 +1556,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Transactions you add with the (+) button will automatically appear here to visualize your spending trends.',
+            AppStrings.t('analytics.empty_body'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
@@ -1623,14 +1565,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
 
   Widget _buildCategoryCard({
-    required IconData icon,
-    required Color iconBgColor,
-    required Color iconColor,
+    required String categoryId,
     required String title,
     required String subtitle,
     required String spent,
@@ -1638,34 +1579,15 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     required double progress,
     required Color progressColor,
   }) {
-    return Container(
+    return GlassCard(
+      blur: false,
+      radius: 22,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
       child: Column(
         children: [
           Row(
             children: [
-              // Category Icon
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: iconBgColor,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                  size: 22,
-                ),
-              ),
+              StickerIcon.category(categoryId, size: 42),
               const SizedBox(width: 12),
 
               // Title and Subtitle
@@ -1739,58 +1661,37 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
     required double totalIncome,
     required MapEntry<String, double>? topCategoryEntry,
   }) {
-    String insightTitle = 'Smart Insight';
-    String badgeText = 'Positive';
+    String insightTitle = AppStrings.t('analytics.insight_title');
+    String badgeText = '';
     Color badgeColor = AppColors.primary;
     Color badgeBg = AppColors.mintAccentBg;
     String insightMessage = '';
 
     if (topCategoryEntry != null) {
       final cat = DefaultCategories.byId(topCategoryEntry.key);
-      final catName = cat?.name ?? 'Other';
+      final catName = AppStrings.category(topCategoryEntry.key, fallback: cat?.name ?? AppStrings.t('common.other'));
       final double percentage = totalExpense > 0 ? (topCategoryEntry.value / totalExpense) * 100 : 0;
 
-      badgeText = 'Top Category';
-      badgeColor = const Color(0xFFD97706);
-      badgeBg = const Color(0xFFFFEDD5);
+      badgeText = AppStrings.t('analytics.top_cat');
+      badgeColor = AppColors.accentText;
+      badgeBg = AppColors.accentSoft;
 
-      insightMessage =
-          '$catName is your largest expense this month, accounting for ${AppFormatters.formatCurrency(topCategoryEntry.value)} (${percentage.toStringAsFixed(0)}% of total spent).';
+      insightMessage = AppStrings.t('analytics.insight_top', args: {
+        'cat': catName,
+        'amount': AppFormatters.formatCurrency(topCategoryEntry.value),
+        'pct': percentage.toStringAsFixed(0),
+      });
     } else {
-      insightMessage = 'You have no expenses recorded for this month yet.';
+      insightMessage = AppStrings.t('analytics.insight_none');
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 1.2,
-        ),
-      ),
+    return GlassCard(
+      radius: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Lightbulb Icon Container
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF7ED),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xFFFED7AA),
-                width: 1,
-              ),
-            ),
-            child: const Icon(
-              Icons.lightbulb_rounded,
-              color: Color(0xFFF59E0B),
-              size: 22,
-            ),
-          ),
+          const ShibaMascot(pose: ShibaPose.sit, size: 72),
           const SizedBox(width: 12),
 
           // Content
@@ -1809,6 +1710,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                         color: AppColors.onSurface,
                       ),
                     ),
+                    if (badgeText.isNotEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(

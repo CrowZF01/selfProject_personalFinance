@@ -15,6 +15,9 @@ const PageTransitionsTheme _pageTransitions = PageTransitionsTheme(
 );
 
 class AppTheme {
+  /// Keluarga font (file ada di `assets/fonts/`, lihat `pubspec.yaml`).
+  static const String fontFamily = 'PlusJakartaSans';
+
   static final ValueNotifier<String> themeNotifier =
       ValueNotifier<String>('warm_peach');
 
@@ -38,6 +41,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: fontFamily,
       pageTransitionsTheme: _pageTransitions,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme(
@@ -45,7 +49,7 @@ class AppTheme {
         primary: AppColors.primary,
         onPrimary: AppColors.onPrimary,
         primaryContainer: AppColors.pastelMint,
-        onPrimaryContainer: AppColors.primary,
+        onPrimaryContainer: AppColors.accentText,
         secondary: AppColors.iconPurple,
         onSecondary: Colors.white,
         secondaryContainer: AppColors.pastelPurple,
@@ -81,51 +85,52 @@ class AppTheme {
     );
   }
 
+  /// Mode gelap: shiba black and tan (arang hangat + aksen cokelat muda).
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: fontFamily,
       pageTransitionsTheme: _pageTransitions,
-      scaffoldBackgroundColor: const Color(0xFF131715),
+      scaffoldBackgroundColor: const Color(0xFF1E1917),
       colorScheme: const ColorScheme(
         brightness: Brightness.dark,
-        primary: Color(0xFF38B281),
+        primary: Color(0xFFC98445),
         onPrimary: Colors.white,
-        primaryContainer: Color(0xFF1E382B),
-        onPrimaryContainer: Color(0xFF8CE3BA),
-        secondary: Color(0xFF8C88E0),
-        onSecondary: Colors.white,
-        secondaryContainer: Color(0xFF2C284A),
-        onSecondaryContainer: Color(0xFFCEC9FF),
-        tertiary: Color(0xFFF25A4B),
+        primaryContainer: Color(0xFF3A2C20),
+        onPrimaryContainer: Color(0xFFFFD9B0),
+        secondary: Color(0xFFD9B08A),
+        onSecondary: Color(0xFF2A1A0E),
+        secondaryContainer: Color(0xFF34292A),
+        onSecondaryContainer: Color(0xFFF0D9C2),
+        tertiary: Color(0xFFFF8A9A),
         onTertiary: Colors.white,
-        tertiaryContainer: Color(0xFF4A1F1B),
-        onTertiaryContainer: Color(0xFFFFB4AB),
-        error: Color(0xFFF25A4B),
+        tertiaryContainer: Color(0xFF4A2326),
+        onTertiaryContainer: Color(0xFFFFC2CB),
+        error: Color(0xFFFF8A9A),
         onError: Colors.white,
-        errorContainer: Color(0xFF4A1F1B),
-        onErrorContainer: Color(0xFFFFB4AB),
-        surface: Color(0xFF1C221F),
-        onSurface: Color(0xFFF0F4F2),
-        onSurfaceVariant: Color(0xFF9BA7A0),
-        outline: Color(0xFF5E6D65),
-        outlineVariant: Color(0xFF35403A),
+        errorContainer: Color(0xFF4A2326),
+        onErrorContainer: Color(0xFFFFC2CB),
+        surface: Color(0xFF2A2320),
+        onSurface: Color(0xFFF6EEE7),
+        onSurfaceVariant: Color(0xFFB3A69C),
+        outline: Color(0xFF85776D),
+        outlineVariant: Color(0xFF4A403A),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF131715),
-        foregroundColor: Color(0xFFF0F4F2),
+        backgroundColor: Color(0xFF1E1917),
+        foregroundColor: Color(0xFFF6EEE7),
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF1E2622),
+        color: const Color(0xFF241E1B),
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFF2C3731), width: 1.2),
+          side: const BorderSide(color: Color(0xFF3A312D), width: 1.2),
         ),
       ),
     );
   }
 }
-
