@@ -1950,7 +1950,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                   ),
                   child: Icon(
                     Icons.edit_outlined,
-                    color: AppColors.accentText,
+                    color: AppColors.accentOnSoft,
                     size: 18,
                   ),
                 ),
@@ -2186,7 +2186,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 ),
                 child: Icon(
                   icon,
-                  color: AppColors.accentText,
+                  color: AppColors.accentOnSoft,
                   size: 20,
                 ),
               ),
@@ -2242,7 +2242,7 @@ class ProfileScreenState extends State<ProfileScreen> {
             ),
             child: Icon(
               icon,
-              color: AppColors.accentText,
+              color: AppColors.accentOnSoft,
               size: 20,
             ),
           ),

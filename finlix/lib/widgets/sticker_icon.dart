@@ -22,8 +22,17 @@ class StickerIcon extends StatelessWidget {
   final String iconKey;
   final double size;
 
+  /// Dibungkus pendengar tema: widget `const` tidak ikut dibangun ulang saat tema berganti,
+  /// jadi tiap widget bergambar/berwarna menyimak [AppTheme.themeNotifier] sendiri.
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppTheme.themeNotifier,
+      builder: (context, _, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final spec = StickerArt.all[iconKey] ?? StickerArt.all['shopping']!;
     final picture = SvgPicture.string(
       spec.svg,

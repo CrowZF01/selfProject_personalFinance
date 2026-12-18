@@ -116,6 +116,9 @@ class AppColors {
       isDark ? const Color(0xFFE8A062) : const Color(0xFFFFC48F);
   static Color get accentSoft =>
       isDark ? const Color(0xFF4A3524) : const Color(0xFFFFE2C2);
+  /// Teks/ikon di atas latar [accentSoft] (lencana, chip, pil terpilih); terang di mode gelap.
+  static Color get accentOnSoft =>
+      isDark ? const Color(0xFFF0B37A) : const Color(0xFF8A4B1F);
   static Color get accentText =>
       isDark ? const Color(0xFF2A1A0E) : const Color(0xFF8A4B1F);
 

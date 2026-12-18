@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_theme.dart';
 
 /// Latar halaman: gradien krem-aprikot dengan tiga bulatan warna lembut (di mode gelap: arang hangat).
 /// Taruh di bawah isi layar (mis. `Scaffold(backgroundColor: Colors.transparent, body: PastelBackground(child: ...))`).
@@ -8,8 +9,17 @@ class PastelBackground extends StatelessWidget {
 
   final Widget child;
 
+  /// Dibungkus pendengar tema: widget `const` tidak ikut dibangun ulang saat tema berganti,
+  /// jadi tiap widget bergambar/berwarna menyimak [AppTheme.themeNotifier] sendiri.
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppTheme.themeNotifier,
+      builder: (context, _, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     return Stack(
       clipBehavior: Clip.hardEdge,
       fit: StackFit.expand,

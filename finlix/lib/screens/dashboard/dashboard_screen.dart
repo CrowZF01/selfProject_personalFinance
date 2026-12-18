@@ -1561,14 +1561,14 @@ class DashboardScreenState extends State<DashboardScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.tune_rounded,
-                        size: 16, color: AppColors.accentText),
+                        size: 16, color: AppColors.accentOnSoft),
                     const SizedBox(width: 6),
                     Text(
                       AppStrings.t('home.manage_wallets'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.accentText,
+                        color: AppColors.accentOnSoft,
                       ),
                     ),
                   ],

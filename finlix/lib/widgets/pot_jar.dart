@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_theme.dart';
 
 /// Toples kaca dengan cairan yang naik sesuai [progress] (0..1).
 /// Isinya animasi naik saat pertama tampil; di tengah toples ada [child] (mis. emoji pot).
@@ -18,8 +19,17 @@ class PotJar extends StatelessWidget {
   final double size;
   final Widget? child;
 
+  /// Dibungkus pendengar tema: widget `const` tidak ikut dibangun ulang saat tema berganti,
+  /// jadi tiap widget bergambar/berwarna menyimak [AppTheme.themeNotifier] sendiri.
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppTheme.themeNotifier,
+      builder: (context, _, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     return SizedBox(
       width: size,
       height: size,

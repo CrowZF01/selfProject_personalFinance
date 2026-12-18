@@ -209,7 +209,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.accentText,
+                        color: AppColors.accentOnSoft,
                       ),
                     ),
                   ),
@@ -654,7 +654,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
-                    color: isCompleted ? AppColors.income : AppColors.accentText,
+                    color: isCompleted ? AppColors.income : AppColors.accentOnSoft,
                   ),
                 ),
               ),

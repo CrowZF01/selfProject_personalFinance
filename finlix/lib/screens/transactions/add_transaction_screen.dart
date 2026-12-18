@@ -497,7 +497,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: selected
-                    ? (expense ? AppColors.expense : AppColors.accentText)
+                    ? (expense ? AppColors.expense : AppColors.accentOnSoft)
                     : AppColors.textMuted,
               ),
             ),
@@ -565,7 +565,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.accentText,
+                              color: AppColors.accentOnSoft,
                             ),
                           ),
                         ),
@@ -709,7 +709,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: selected
-                            ? AppColors.accentText
+                            ? AppColors.accentOnSoft
                             : AppColors.onSurface,
                       ),
                     ),
@@ -779,7 +779,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           fontWeight:
                               selected ? FontWeight.w800 : FontWeight.w600,
                           color: selected
-                              ? AppColors.accentText
+                              ? AppColors.accentOnSoft
                               : AppColors.onSurface,
                         ),
                       ),

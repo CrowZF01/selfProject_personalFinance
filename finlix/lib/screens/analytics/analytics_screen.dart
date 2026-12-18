@@ -469,7 +469,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.accentText,
+                                  color: AppColors.accentOnSoft,
                                 ),
                               ),
                             ),
@@ -1673,7 +1673,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
       final double percentage = totalExpense > 0 ? (topCategoryEntry.value / totalExpense) * 100 : 0;
 
       badgeText = AppStrings.t('analytics.top_cat');
-      badgeColor = AppColors.accentText;
+      badgeColor = AppColors.accentOnSoft;
       badgeBg = AppColors.accentSoft;
 
       insightMessage = AppStrings.t('analytics.insight_top', args: {

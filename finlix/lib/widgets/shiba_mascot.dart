@@ -21,10 +21,23 @@ class ShibaMascot extends StatelessWidget {
   final double size;
   final String? semanticLabel;
 
+  /// Dibungkus pendengar tema: widget `const` tidak ikut dibangun ulang saat tema berganti,
+  /// jadi tiap widget bergambar/berwarna menyimak [AppTheme.themeNotifier] sendiri.
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppTheme.themeNotifier,
+      builder: (context, _, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final dark = AppTheme.isDark;
+    // Key wajib: SvgPicture.string tidak memuat ulang gambar bila hanya isi string yang berubah
+    // (pembanding loader mengabaikan string), jadi tema baru tidak tampil tanpa key baru.
     return SvgPicture.string(
-      ShibaArt.svg(pose, dark: AppTheme.isDark),
+      ShibaArt.svg(pose, dark: dark),
+      key: ValueKey('shiba-${pose.name}-${dark ? 'dark' : 'light'}'),
       width: size,
       height: size * ShibaArt.aspect(pose),
       semanticsLabel: semanticLabel,

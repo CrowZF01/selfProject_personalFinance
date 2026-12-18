@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_theme.dart';
 
 /// Kartu "liquid glass": isi tembus pandang, blur latar, tepi putih tipis, sorot atas, bayangan lembut.
 ///
@@ -29,8 +30,17 @@ class GlassCard extends StatelessWidget {
   final bool blur;
   final VoidCallback? onTap;
 
+  /// Dibungkus pendengar tema: widget `const` tidak ikut dibangun ulang saat tema berganti,
+  /// jadi tiap widget bergambar/berwarna menyimak [AppTheme.themeNotifier] sendiri.
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppTheme.themeNotifier,
+      builder: (context, _, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final borderRadius = BorderRadius.circular(radius);
     final useBlur = blur && blurEnabled;
 
