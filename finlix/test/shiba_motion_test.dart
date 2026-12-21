@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:finlix/core/art/shiba_art.dart';
+import 'package:finlix/core/theme/app_theme.dart';
 import 'package:finlix/widgets/confetti_burst.dart';
 import 'package:finlix/widgets/glass_card.dart';
 import 'package:finlix/widgets/reactive_shiba.dart';
@@ -149,6 +150,58 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 1500));
       expect(find.byType(SvgPicture), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('ganti tema terang/gelap langsung mengganti gambar ReactiveShiba', (tester) async {
+      addTearDown(() => AppTheme.themeNotifier.value = 'warm_peach');
+      AppTheme.themeNotifier.value = 'warm_peach';
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(child: ReactiveShiba(pose: ShibaPose.sit, size: 120)),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('shiba-head-sit-light')), findsOneWidget);
+      AppTheme.themeNotifier.value = 'dark';
+      await tester.pump();
+      expect(find.byKey(const ValueKey('shiba-head-sit-dark')), findsOneWidget);
+      expect(find.byKey(const ValueKey('shiba-head-sit-light')), findsNothing);
+      AppTheme.themeNotifier.value = 'warm_peach';
+      await tester.pump();
+      expect(find.byKey(const ValueKey('shiba-tail-sit-light')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('ganti tema ke gelap saat shiba berjalan mengganti seluruh lapisan', (tester) async {
+      addTearDown(() => AppTheme.themeNotifier.value = 'warm_peach');
+      AppTheme.themeNotifier.value = 'warm_peach';
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                WalkingShiba(
+                  size: 100,
+                  firstDelay: Duration(milliseconds: 10),
+                  walkDuration: Duration(seconds: 3),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('walk-head-light-100.0')), findsOneWidget);
+      AppTheme.themeNotifier.value = 'dark';
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('walk-head-dark-100.0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('walk-head-light-100.0')), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

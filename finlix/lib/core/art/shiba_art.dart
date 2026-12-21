@@ -305,6 +305,7 @@ class ShibaArt {
       '<ellipse cx="184" cy="49" rx="3.2" ry="1.9" fill="${c.brow}"/>'
       '<ellipse cx="184" cy="57" rx="4.2" ry="5.2" fill="${c.ink}"/><circle cx="185.7" cy="55" r="1.7" fill="#fff"/>'
       '<ellipse cx="207" cy="60" rx="4.8" ry="3.6" fill="${c.ink}"/>'
+      '<ellipse cx="205.6" cy="58.4" rx="2" ry="1" fill="#fff" opacity="0.55"/>'
       '<path d="M196 72Q201 77 207 72" stroke="${c.ink}" stroke-width="2" fill="none" stroke-linecap="round"/>'
       '<ellipse cx="172" cy="68" rx="5.5" ry="3.4" fill="${c.blush}" opacity="0.7"/>',
     );
