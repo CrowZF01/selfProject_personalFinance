@@ -12,8 +12,11 @@ import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../widgets/glass_card.dart';
+import '../../widgets/paw_tap_layer.dart';
+import '../../core/utils/haptics.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/shiba_mascot.dart';
+import '../../widgets/reactive_shiba.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onHomeTap;
@@ -1814,12 +1817,24 @@ class ProfileScreenState extends State<ProfileScreen> {
                           },
                         ),
                         _buildSwitchTile(
+                          icon: Icons.pets_rounded,
+                          title: AppStrings.t('profile.paw_effect'),
+                          subtitle: AppStrings.t('profile.paw_effect_sub'),
+                          value: PawTapLayer.enabled,
+                          onChanged: (val) async {
+                            PawTapLayer.enabled = val;
+                            setState(() {});
+                            await DbHelper.instance.setSetting('paw_effect', val.toString());
+                          },
+                        ),
+                        _buildSwitchTile(
                           icon: Icons.vibration_rounded,
                           title: 'Sentuhan Haptik & Suara',
                           subtitle: 'Sensasi klik koin kerikil',
                           value: _isHapticsEnabled,
                           onChanged: (val) async {
                             setState(() => _isHapticsEnabled = val);
+                            Haptics.enabled = val;
                             await DbHelper.instance.setSetting('haptics_enabled', val.toString());
                           },
                         ),
@@ -1969,6 +1984,10 @@ class ProfileScreenState extends State<ProfileScreen> {
             ),
             child: Row(
               children: [
+                if (_streakDays >= 7) ...[
+                  const ReactiveShiba(pose: ShibaPose.celebrate, size: 40),
+                  const SizedBox(width: 6),
+                ],
                 Expanded(
                   child: Text(
                     AppStrings.t('profile.streak',

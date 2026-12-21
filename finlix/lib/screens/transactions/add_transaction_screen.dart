@@ -10,8 +10,9 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_motion.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
-import '../../widgets/shiba_mascot.dart';
 import '../../widgets/sticker_icon.dart';
+import '../../widgets/reactive_shiba.dart';
+import '../../core/utils/haptics.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final TransactionModel? initialTransaction;
@@ -34,6 +35,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   List<AccountModel> _accounts = [];
   int? _accountId;
 
+  /// True selama nominal masih berupa saran otomatis (nominal terakhir kategori ini):
+  /// angka pertama yang diketik akan menggantikannya, bukan ditambahkan di belakang.
+  bool _amountIsSuggestion = false;
+
+  /// Nominal terakhir per kategori ('expense|cat_coffee' -> 25000).
+  final Map<String, double> _lastAmountByCat = {};
+
+  /// Transaksi cepat: kombinasi tipe+kategori+nominal yang paling sering dicatat.
+  List<_QuickTemplate> _templates = [];
+
   DateTime get selectedDate => _selectedDate ?? DateTime.now();
 
   Future<void> _loadAccounts() async {
@@ -43,6 +54,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     setState(() {
       _accounts = accounts;
       final wanted = _accountId ?? defaultId;
+      // (_accountId bisa berasal dari transaksi yang diedit atau dompet terakhir dipakai)
       _accountId = accounts.any((a) => a.id == wanted) ? wanted : defaultId;
     });
   }
@@ -74,8 +86,92 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
     } else {
       _selectedDate = DateTime.now();
-      _amount = AppFormatters.isIdr ? '25000' : '18.50';
+      _amount = '0';
+      _note = _categories[0]['label'] as String;
+      _loadSmartDefaults();
     }
+  }
+
+  String _typeKey(bool expense) => expense ? 'expense' : 'income';
+
+  String _formatAmountInput(double v) {
+    if (AppFormatters.isIdr) return v.round().toString();
+    return (v % 1 == 0) ? v.toInt().toString() : v.toStringAsFixed(2);
+  }
+
+  /// Transaksi baru: pakai kategori & dompet terakhir, saran nominal dari riwayat,
+  /// dan siapkan daftar transaksi cepat.
+  Future<void> _loadSmartDefaults() async {
+    try {
+      final db = DbHelper.instance;
+      final lastAccount = int.tryParse(await db.getSetting('last_account_id') ?? '');
+      final lastCatExpense = await db.getSetting('last_category_expense');
+      final history = await db.getAllTransactions(); // terbaru lebih dulu
+
+      final cutoff = DateTime.now().subtract(const Duration(days: 90));
+      final Map<String, int> counts = {};
+      final Map<String, _QuickTemplate> byKey = {};
+      for (final tx in history) {
+        final type = tx.type == TransactionType.expense ? 'expense' : 'income';
+        _lastAmountByCat.putIfAbsent('$type|${tx.categoryId}', () => tx.amount);
+        if (tx.date.isBefore(cutoff)) continue;
+        final key = '$type|${tx.categoryId}|${tx.amount}';
+        counts[key] = (counts[key] ?? 0) + 1;
+        byKey.putIfAbsent(
+          key,
+          () => _QuickTemplate(
+            expense: type == 'expense',
+            categoryId: tx.categoryId,
+            amount: tx.amount,
+          ),
+        );
+      }
+      final top = counts.entries.where((e) => e.value >= 2).toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+
+      if (!mounted) return;
+      setState(() {
+        _templates = [for (final e in top.take(4)) byKey[e.key]!];
+        if (lastAccount != null && _accounts.any((a) => a.id == lastAccount)) {
+          _accountId = lastAccount;
+        } else if (lastAccount != null && _accounts.isEmpty) {
+          _accountId = lastAccount; // _loadAccounts akan memvalidasi
+        }
+        final idx = _categories.indexWhere((c) => c['id'] == lastCatExpense);
+        if (_isExpense && idx != -1) {
+          _selectedCategoryIndex = idx;
+          _note = _categories[idx]['label'] as String;
+        }
+        _applySuggestedAmount();
+      });
+    } catch (_) {}
+  }
+
+  /// Isi nominal dengan nominal terakhir kategori terpilih, bila pengguna belum mengetik.
+  void _applySuggestedAmount() {
+    if (widget.initialTransaction != null) return;
+    if (!_amountIsSuggestion && _amount != '0') return;
+    final id = _categories[_selectedCategoryIndex]['id'] as String;
+    final last = _lastAmountByCat['${_typeKey(_isExpense)}|$id'];
+    if (last != null && last > 0) {
+      _amount = _formatAmountInput(last);
+      _amountIsSuggestion = true;
+    } else if (_amountIsSuggestion) {
+      _amount = '0';
+      _amountIsSuggestion = false;
+    }
+  }
+
+  void _applyTemplate(_QuickTemplate t) {
+    Haptics.light();
+    setState(() {
+      _isExpense = t.expense;
+      final idx = _categories.indexWhere((c) => c['id'] == t.categoryId);
+      _selectedCategoryIndex = idx == -1 ? 0 : idx;
+      _note = _categories[_selectedCategoryIndex]['label'] as String;
+      _amount = _formatAmountInput(t.amount);
+      _amountIsSuggestion = true;
+    });
   }
 
   String get _displayAmount {
@@ -104,6 +200,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   void _onKeyPress(String val) {
+    Haptics.tap();
+    if (_amountIsSuggestion) {
+      // Ketikan pertama menggantikan nominal saran.
+      _amountIsSuggestion = false;
+      if (val == 'DEL' || val == 'C' || val == '000' || val == '00' || val == '.') {
+        setState(() => _amount = '0');
+        if (val != '.') return;
+      } else {
+        _amount = '0';
+      }
+    }
     setState(() {
       if (val == 'C') {
         _amount = '0';
@@ -252,6 +359,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   bool _isSaving = false;
 
+  Future<void> _rememberChoices(String catId) async {
+    Haptics.success();
+    try {
+      await DbHelper.instance.setSetting('last_category_${_typeKey(_isExpense)}', catId);
+      if (_accountId != null) {
+        await DbHelper.instance.setSetting('last_account_id', '$_accountId');
+      }
+    } catch (_) {}
+  }
+
   /// Save the transaction to SQLite and close the screen.
   Future<void> _saveTransaction() async {
     if (_isSaving) return;
@@ -283,6 +400,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         );
 
         await DbHelper.instance.updateTransaction(tx);
+        await _rememberChoices(catId);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -305,6 +423,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         );
 
         await DbHelper.instance.insertTransaction(tx);
+        await _rememberChoices(catId);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -356,6 +475,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       if (_accounts.length > 1) ...[
                         const SizedBox(height: 14),
                         _buildAccountChips(),
+                      ],
+                      if (_templates.isNotEmpty &&
+                          widget.initialTransaction == null) ...[
+                        const SizedBox(height: 14),
+                        _buildQuickTemplates(),
                       ],
                       const SizedBox(height: 14),
                       Text(
@@ -464,10 +588,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         child: GestureDetector(
           onTap: () {
             if (_isExpense == expense) return;
+            Haptics.tap();
             setState(() {
               _isExpense = expense;
               _selectedCategoryIndex = 0;
               _note = _categories[0]['label'] as String;
+              _applySuggestedAmount();
             });
           },
           child: AnimatedContainer(
@@ -623,7 +749,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         Positioned(
           left: 4,
           top: 0,
-          child: ShibaMascot(pose: ShibaPose.peek, size: 84),
+          child: const ReactiveShiba(pose: ShibaPose.peek, size: 84),
         ),
         Positioned(
           left: 96,
@@ -710,6 +836,56 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
+  Widget _buildQuickTemplates() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppStrings.t('add.quick'),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 44,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: _templates.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final t = _templates[i];
+              return GlassCard(
+                blur: false,
+                radius: 22,
+                padding: const EdgeInsets.fromLTRB(6, 4, 14, 4),
+                onTap: () => _applyTemplate(t),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    StickerIcon.category(t.categoryId, size: 32),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${AppStrings.category(t.categoryId)} · ${AppFormatters.formatCompact(t.amount)}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: t.expense ? AppColors.onSurface : AppColors.income,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildCategoryGrid() {
     final cats = _categories;
     return LayoutBuilder(
@@ -725,9 +901,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             final selected = _selectedCategoryIndex == index;
             return GestureDetector(
               onTap: () {
+                Haptics.tap();
                 setState(() {
                   _selectedCategoryIndex = index;
                   _note = cat['label'] as String;
+                  _applySuggestedAmount();
                 });
               },
               child: SizedBox(
@@ -899,4 +1077,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       ),
     );
   }
+}
+
+/// Satu transaksi cepat (dari riwayat yang sering diulang).
+class _QuickTemplate {
+  const _QuickTemplate({
+    required this.expense,
+    required this.categoryId,
+    required this.amount,
+  });
+
+  final bool expense;
+  final String categoryId;
+  final double amount;
 }

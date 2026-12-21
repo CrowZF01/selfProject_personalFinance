@@ -9,7 +9,7 @@ import '../../models/account_model.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
-import '../../widgets/shiba_mascot.dart';
+import '../../widgets/reactive_shiba.dart';
 
 /// Kelola dompet: saldo tiap dompet, tambah/ubah/hapus, dan transfer antar dompet.
 class WalletsScreen extends StatefulWidget {
@@ -506,7 +506,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
               ],
             ),
           ),
-          const ShibaMascot(pose: ShibaPose.sleepy, size: 86),
+          const ReactiveShiba(pose: ShibaPose.sleepy, size: 86),
         ],
       ),
     );

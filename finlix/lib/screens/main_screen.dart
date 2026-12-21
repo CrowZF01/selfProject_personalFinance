@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../widgets/confetti_burst.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
+import '../widgets/walking_shiba.dart';
+import '../core/utils/haptics.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'analytics/analytics_screen.dart';
 import 'savings/savings_screen.dart';
@@ -29,6 +32,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   );
   late final Animation<double> _tabOpacity =
       CurvedAnimation(parent: _tabFade, curve: AppMotion.standard);
+  late final Animation<Offset> _tabSlide = Tween<Offset>(
+    begin: const Offset(0, 0.018),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _tabFade, curve: AppMotion.enter));
 
   @override
   void dispose() {
@@ -112,12 +119,26 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
         return Scaffold(
           backgroundColor: AppColors.background,
           extendBody: true,
-          body: FadeTransition(
-            opacity: _tabOpacity,
-            child: IndexedStack(
-              index: _currentIndex,
-              children: screens,
-            ),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Pergantian tab: memudar sambil naik tipis.
+              FadeTransition(
+                opacity: _tabOpacity,
+                child: SlideTransition(
+                  position: _tabSlide,
+                  child: IndexedStack(
+                    index: _currentIndex,
+                    children: screens,
+                  ),
+                ),
+              ),
+              // Shiba berjalan melintas di atas bilah navigasi (dekorasi, tidak menerima ketukan).
+              WalkingShiba(
+                size: 112,
+                bottomOffset: 70 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
+            ],
           ),
           bottomNavigationBar: CustomBottomNavBar(
             currentIndex: _currentIndex,
@@ -131,6 +152,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
               );
 
               if (result == true) {
+                if (context.mounted) {
+                  Haptics.success();
+                  ConfettiBurst.show(context);
+                }
                 dashboardKey.currentState?.loadData();
                 analyticsKey.currentState?.loadData();
                 savingsKey.currentState?.loadData();

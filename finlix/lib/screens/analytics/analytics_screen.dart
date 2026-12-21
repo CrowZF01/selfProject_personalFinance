@@ -11,7 +11,9 @@ import '../../core/l10n/app_strings.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/shiba_mascot.dart';
+import '../../widgets/reactive_shiba.dart';
 import '../../widgets/sticker_icon.dart';
+import '../../core/logic/shiba_mood.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
 
@@ -1544,7 +1546,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
         child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const ShibaMascot(pose: ShibaPose.sleepy, size: 130),
+          const ReactiveShiba(pose: ShibaPose.sleepy, size: 130),
           const SizedBox(height: 10),
           Text(
             AppStrings.t('analytics.empty_title'),
@@ -1685,13 +1687,34 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
       insightMessage = AppStrings.t('analytics.insight_none');
     }
 
+    // Rekap mingguan: 7 hari terakhir vs 7 hari sebelumnya (selalu dihitung dari hari ini).
+    final recap = WeeklyRecap.compute(_allTransactions, DateTime.now());
+    final change = recap.changePct;
+    String? recapText;
+    var pose = ShibaPose.sit;
+    if (change == null) {
+      if (recap.thisWeek > 0) {
+        recapText = AppStrings.t('analytics.recap_first',
+            args: {'amount': AppFormatters.formatCurrency(recap.thisWeek)});
+      }
+    } else if (change <= -1) {
+      recapText = AppStrings.t('analytics.recap_less',
+          args: {'pct': change.abs().toStringAsFixed(0)});
+      if (change <= -10) pose = ShibaPose.celebrate;
+    } else if (change >= 1) {
+      recapText = AppStrings.t('analytics.recap_more',
+          args: {'pct': change.toStringAsFixed(0)});
+    } else {
+      recapText = AppStrings.t('analytics.recap_same');
+    }
+
     return GlassCard(
       radius: 24,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ShibaMascot(pose: ShibaPose.sit, size: 72),
+          ReactiveShiba(pose: pose, size: 72),
           const SizedBox(width: 12),
 
           // Content
@@ -1737,6 +1760,20 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     height: 1.3,
                   ),
                 ),
+                if (recapText != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    recapText,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                      color: change != null && change >= 1
+                          ? AppColors.expense
+                          : AppColors.onSurface,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

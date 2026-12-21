@@ -5,10 +5,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/savings_goal_model.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/utils/haptics.dart';
+import '../../widgets/confetti_burst.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/pot_jar.dart';
 import '../../widgets/shiba_mascot.dart';
+import '../../widgets/reactive_shiba.dart';
 import '../../widgets/sticker_icon.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
@@ -484,7 +487,7 @@ class SavingsScreenState extends State<SavingsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ShibaMascot(pose: ShibaPose.sleepy, size: 130),
+            const ReactiveShiba(pose: ShibaPose.sleepy, size: 130),
             const SizedBox(height: 10),
             Text(
               AppStrings.t('pots.empty_title'),
@@ -590,6 +593,7 @@ class SavingsScreenState extends State<SavingsScreen> {
       child: Column(
         children: [
           PotJar(
+            key: ValueKey('jar-${goal.id ?? goal.title}'),
             progress: goal.progress,
             liquid: _jarColor(goal),
             size: 92,
@@ -700,12 +704,16 @@ class SavingsScreenState extends State<SavingsScreen> {
   /// Kartu shiba duduk di bawah daftar pot: senang bila ada target yang tercapai.
   Widget _buildShibaNote() {
     final done = _goals.where((g) => g.isCompleted).length;
+    final almost = _goals
+        .where((g) => !g.isCompleted && g.progress >= 0.8)
+        .toList()
+      ..sort((a, b) => b.progress.compareTo(a.progress));
     return GlassCard(
       radius: 24,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          ShibaMascot(
+          ReactiveShiba(
             pose: done > 0 ? ShibaPose.celebrate : ShibaPose.sit,
             size: 72,
           ),
@@ -714,7 +722,12 @@ class SavingsScreenState extends State<SavingsScreen> {
             child: Text(
               done > 0
                   ? AppStrings.t('pots.note_done', args: {'n': '$done'})
-                  : AppStrings.t('pots.note_keep'),
+                  : almost.isNotEmpty
+                      ? AppStrings.t('pots.note_almost', args: {
+                          'name': almost.first.title,
+                          'pct': almost.first.progressPercent.toStringAsFixed(0),
+                        })
+                      : AppStrings.t('pots.note_keep'),
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
@@ -1026,12 +1039,21 @@ class SavingsScreenState extends State<SavingsScreen> {
                           }
 
                           final messenger = ScaffoldMessenger.of(context);
+                          var justCompleted = false;
                           if (goal.id != null) {
                             await DbHelper.instance.topUpSavingsGoalAndRecord(goal.id!, amount);
                             await loadData();
+                            // Pot yang baru saja penuh: rayakan dengan konfeti.
+                            justCompleted = !goal.isCompleted &&
+                                _goals.any((g) => g.id == goal.id && g.isCompleted);
                           }
                           if (ctx.mounted) {
                             Navigator.pop(ctx);
+                          }
+                          if (mounted && justCompleted) {
+                            Haptics.success();
+                            // `context` di sini milik dialog yang sudah ditutup: pakai context State.
+                            ConfettiBurst.show(this.context);
                           }
                           if (mounted) {
                             messenger.showSnackBar(

@@ -94,7 +94,7 @@ class GlassCard extends StatelessWidget {
       );
     }
 
-    return DecoratedBox(
+    final Widget card = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
         boxShadow: [
@@ -107,6 +107,7 @@ class GlassCard extends StatelessWidget {
       ),
       child: ClipRRect(borderRadius: borderRadius, child: surface),
     );
+    return onTap == null ? card : _PressScale(child: card);
   }
 }
 
@@ -184,4 +185,37 @@ class _GlassPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _GlassPainter old) =>
       old.radius != radius || old.dark != dark;
+}
+
+/// Kartu yang bisa diketuk sedikit mengecil saat ditekan, lalu kembali (terasa "empuk").
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _set(true),
+      onPointerUp: (_) => _set(false),
+      onPointerCancel: (_) => _set(false),
+      child: AnimatedScale(
+        scale: _down ? 0.97 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
 }

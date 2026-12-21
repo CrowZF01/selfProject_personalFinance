@@ -2,10 +2,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/haptics.dart';
 
 /// Toples kaca dengan cairan yang naik sesuai [progress] (0..1).
 /// Isinya animasi naik saat pertama tampil; di tengah toples ada [child] (mis. emoji pot).
-class PotJar extends StatelessWidget {
+/// Bila [progress] bertambah (top-up), sekeping koin jatuh ke dalam toples dulu.
+class PotJar extends StatefulWidget {
   const PotJar({
     super.key,
     required this.progress,
@@ -19,6 +21,31 @@ class PotJar extends StatelessWidget {
   final double size;
   final Widget? child;
 
+  @override
+  State<PotJar> createState() => _PotJarState();
+}
+
+class _PotJarState extends State<PotJar> with SingleTickerProviderStateMixin {
+  late final AnimationController _coin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+
+  @override
+  void didUpdateWidget(covariant PotJar old) {
+    super.didUpdateWidget(old);
+    if (widget.progress > old.progress + 0.0001) {
+      Haptics.success();
+      _coin.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _coin.dispose();
+    super.dispose();
+  }
+
   /// Dibungkus pendengar tema: widget `const` tidak ikut dibangun ulang saat tema berganti,
   /// jadi tiap widget bergambar/berwarna menyimak [AppTheme.themeNotifier] sendiri.
   @override
@@ -30,33 +57,80 @@ class PotJar extends StatelessWidget {
   }
 
   Widget _content(BuildContext context) {
+    final size = widget.size;
     return SizedBox(
       width: size,
       height: size,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0, end: progress.clamp(0.0, 1.0)),
-        duration: const Duration(milliseconds: 900),
-        curve: Curves.easeOutCubic,
-        builder: (context, value, _) {
-          return CustomPaint(
-            painter: _JarPainter(
-              progress: value,
-              liquid: liquid,
-              glass: AppColors.cardSurface,
-              rim: AppColors.borderStrong,
-              lid: AppColors.accent,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: widget.progress.clamp(0.0, 1.0)),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) {
+                return CustomPaint(
+                  painter: _JarPainter(
+                    progress: value,
+                    liquid: widget.liquid,
+                    glass: AppColors.cardSurface,
+                    rim: AppColors.borderStrong,
+                    lid: AppColors.accent,
+                  ),
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: size * 0.12),
+                      child: widget.child,
+                    ),
+                  ),
+                );
+              },
             ),
-            child: Center(
-              child: Padding(
-                padding: EdgeInsets.only(top: size * 0.12),
-                child: child,
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _coin,
+                builder: (context, _) => _coin.isAnimating
+                    ? CustomPaint(painter: _CoinPainter(t: _coin.value))
+                    : const SizedBox.shrink(),
               ),
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Koin emas yang jatuh dari atas, berputar (tampak menipis), lalu masuk ke mulut toples.
+class _CoinPainter extends CustomPainter {
+  _CoinPainter({required this.t});
+
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fall = Curves.easeIn.transform(t);
+    final y = -size.height * 0.35 + fall * size.height * 0.55;
+    final r = size.width * 0.1;
+    final squash = (math.cos(t * math.pi * 4)).abs().clamp(0.25, 1.0);
+    final alpha = t < 0.85 ? 1.0 : (1 - (t - 0.85) / 0.15);
+    final c = Offset(size.width / 2, y);
+    final rect = Rect.fromCenter(center: c, width: r * 2 * squash, height: r * 2);
+    canvas.drawOval(rect, Paint()..color = const Color(0xFFF2C14E).withValues(alpha: alpha));
+    canvas.drawOval(
+      rect.deflate(r * 0.28),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.18
+        ..color = const Color(0xFFD99A2B).withValues(alpha: alpha),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CoinPainter old) => old.t != t;
 }
 
 class _JarPainter extends CustomPainter {

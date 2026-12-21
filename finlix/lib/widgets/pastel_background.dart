@@ -24,11 +24,12 @@ class _PastelBackgroundState extends State<PastelBackground>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 26),
+    duration: const Duration(seconds: 18),
   );
 
-  bool _wantMotion(BuildContext context) =>
-      GlassCard.blurEnabled && !MediaQuery.disableAnimationsOf(context);
+  // Sengaja tidak mengikuti "kurangi animasi" milik sistem: gerakannya dekoratif dan pelan,
+  // dan di web pengaturan itu bisa aktif tanpa disadari sehingga latar tampak diam.
+  bool _wantMotion(BuildContext context) => GlassCard.blurEnabled;
 
   void _syncMotion() {
     if (!mounted) return;
@@ -77,47 +78,57 @@ class _PastelBackgroundState extends State<PastelBackground>
 
   Widget _buildScene(double t) {
     final a = t * 2 * math.pi;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: const Alignment(-0.2, -1),
-              end: const Alignment(0.2, 1),
-              colors: AppColors.bgGradient,
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final h = c.maxHeight;
+        // Pusat tiap bulatan = titik dasar (pecahan layar) + gerak melingkar/lonjong sebesar
+        // sepertiga layar, sehingga terlihat jelas di layar sempit maupun lebar.
+        Widget blob(double bx, double by, double ax, double ay, double ph,
+            double size, Color color) {
+          final cx = w * (bx + ax * math.sin(a + ph));
+          final cy = h * (by + ay * math.cos(a * 1.0 + ph * 1.3));
+          return Positioned(
+            left: cx - size / 2,
+            top: cy - size / 2,
+            width: size,
+            height: size,
+            child: _blobBody(color),
+          );
+        }
+
+        return Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.hardEdge,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: const Alignment(-0.2, -1),
+                  end: const Alignment(0.2, 1),
+                  colors: AppColors.bgGradient,
+                ),
+              ),
             ),
-          ),
-        ),
-        _blob(Alignment(-1.0 + 0.35 * math.sin(a), -0.95 + 0.25 * math.cos(a)),
-            300, AppColors.blobA),
-        _blob(Alignment(1.05 + 0.2 * math.cos(a * 1.0 + 1), -0.1 + 0.35 * math.sin(a + 2)),
-            320, AppColors.blobB),
-        _blob(Alignment(-1.05 + 0.3 * math.sin(a + 4), 0.85 + 0.2 * math.cos(a + 1)),
-            330, AppColors.blobC),
-        _blob(Alignment(0.7 + 0.35 * math.cos(a + 3), 0.95 + 0.15 * math.sin(a + 5)),
-            260, AppColors.blobA),
-        _blob(Alignment(0.0 + 0.6 * math.sin(a + 1.5), 0.25 + 0.4 * math.cos(a + 0.5)),
-            220, AppColors.blobB),
-      ],
+            blob(0.05, 0.08, 0.32, 0.10, 0.0, 340, AppColors.blobA),
+            blob(0.98, 0.40, 0.30, 0.14, 2.0, 360, AppColors.blobB),
+            blob(0.02, 0.85, 0.34, 0.10, 4.0, 360, AppColors.blobC),
+            blob(0.85, 0.92, 0.30, 0.08, 3.0, 300, AppColors.blobA),
+            blob(0.50, 0.50, 0.38, 0.20, 1.5, 260, AppColors.blobB),
+          ],
+        );
+      },
     );
   }
 
-  Widget _blob(Alignment alignment, double size, Color color) {
-    return Align(
-      alignment: alignment,
-      child: IgnorePointer(
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [color, color.withValues(alpha: 0)],
-                stops: const [0, 0.7],
-              ),
-            ),
+  Widget _blobBody(Color color) {
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [color, color.withValues(alpha: 0)],
+            stops: const [0, 0.7],
           ),
         ),
       ),

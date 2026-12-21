@@ -54,7 +54,8 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: PastelBackground(
-              child: Column(
+              child: SingleChildScrollView(
+               child: Column(
                 children: [
                   for (final pose in ShibaPose.values) ShibaMascot(pose: pose, size: 60),
                   StickerIcon.category('cat_coffee'),
@@ -63,6 +64,7 @@ void main() {
                   const GlassCard(child: Text('kaca')),
                   const GlassCard(blur: false, child: Text('solid')),
                 ],
+               ),
               ),
             ),
           ),

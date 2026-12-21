@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/data/default_categories.dart';
@@ -19,6 +21,9 @@ import '../../core/services/notification_service.dart';
 import '../transactions/add_transaction_screen.dart';
 import '../wallets/wallets_screen.dart';
 import '../../models/account_model.dart';
+import '../../core/logic/shiba_mood.dart';
+import '../../widgets/reactive_shiba.dart';
+import '../../core/utils/haptics.dart';
 
 class DashboardScreen extends StatefulWidget {
   final VoidCallback? onHomeTap;
@@ -42,6 +47,12 @@ class DashboardScreenState extends State<DashboardScreen> {
   int _accountCount = 1;
   Map<int, String> _accountNames = {};
   List<AccountModel> _accounts = [];
+  double _budget = 0;
+
+  /// Teks gelembung sementara setelah shiba diketuk (null = teks mood biasa).
+  String? _tapBubble;
+  Timer? _bubbleTimer;
+  final _random = math.Random();
   Map<int, double> _accountBalances = {};
 
   /// Nama dompet untuk label transaksi; kosong bila hanya punya satu dompet.
@@ -87,6 +98,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   @override
   void dispose() {
     _searchController?.dispose();
+    _bubbleTimer?.cancel();
     super.dispose();
   }
 
@@ -98,6 +110,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       final salary = await DbHelper.instance.getSalaryDay();
       final balances = await DbHelper.instance.getAccountBalances();
       final accounts = await DbHelper.instance.getAccounts();
+      final budget = await DbHelper.instance.getMonthlyBudget();
       NotificationService.instance.refreshUnreadCount();
       if (mounted) {
         setState(() {
@@ -107,6 +120,7 @@ class DashboardScreenState extends State<DashboardScreen> {
           _accountNames = {for (final a in accounts) a.id!: a.name};
           _accounts = accounts;
           _accountBalances = balances;
+          _budget = budget;
           if (!_periodInitialized || salary != _salaryDay) {
             _salaryDay = salary;
             _periodInitialized = true;
@@ -528,7 +542,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               child: const Text('🔍', style: TextStyle(fontSize: 34)),
             )
           else
-            const ShibaMascot(pose: ShibaPose.sleepy, size: 130),
+            const ReactiveShiba(pose: ShibaPose.sleepy, size: 130),
           const SizedBox(height: 16),
           Text(
             titleText,
@@ -1354,11 +1368,33 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   /// Kartu hero: total saldo semua dompet + ringkasan periode terpilih, dengan shiba mengintip.
+  void _onShibaTap() {
+    final keys = ShibaMoodEngine.tapKeys;
+    String next;
+    do {
+      next = AppStrings.t(keys[_random.nextInt(keys.length)]);
+    } while (next == _tapBubble && keys.length > 1);
+    _bubbleTimer?.cancel();
+    setState(() => _tapBubble = next);
+    _bubbleTimer = Timer(const Duration(milliseconds: 2600), () {
+      if (mounted) setState(() => _tapBubble = null);
+    });
+  }
+
   Widget _buildHeroCard({
     required double expenses,
     required double income,
     required double balance,
   }) {
+    final mood = ShibaMoodEngine.compute(
+      transactions: _transactions,
+      budget: _budget,
+      salaryDay: _salaryDay,
+      now: DateTime.now(),
+      categoryName: (id) => AppStrings.category(id),
+    );
+    final bubbleText = _tapBubble ?? AppStrings.t(mood.bubbleKey, args: mood.args);
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -1447,25 +1483,44 @@ class DashboardScreenState extends State<DashboardScreen> {
         ),
         Positioned(
           left: 4,
-          top: 34,
-          child: GlassCard(
-            blur: false,
-            radius: 999,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Text(
-              AppStrings.t('home.bubble'),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.onSurface,
+          right: 124,
+          top: 26,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: GlassCard(
+              blur: false,
+              radius: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: ScaleTransition(scale: anim, child: child),
+                ),
+                child: Text(
+                  bubbleText,
+                  key: ValueKey(bubbleText),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                    color: AppColors.onSurface,
+                  ),
+                ),
               ),
             ),
           ),
         ),
-        const Positioned(
+        Positioned(
           right: 22,
           top: 0,
-          child: ShibaMascot(pose: ShibaPose.peek, size: 88),
+          child: ReactiveShiba(
+            pose: mood.pose,
+            size: 88,
+            onTap: _onShibaTap,
+          ),
         ),
       ],
     );
@@ -2081,46 +2136,30 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _confirmDeleteTransaction(TransactionModel tx) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(AppStrings.t('home.delete_title')),
-        content: Text(
-          'Apakah Anda yakin ingin menghapus catatan transaksi "${tx.title}" sebesar ${AppFormatters.formatCurrency(tx.amount)}?',
-          style: const TextStyle(fontSize: 13),
+  /// Hapus langsung (tanpa dialog konfirmasi) dengan tombol Urungkan di snackbar.
+  Future<void> _confirmDeleteTransaction(TransactionModel tx) async {
+    if (tx.id == null) return;
+    Haptics.light();
+    await DbHelper.instance.deleteTransaction(tx.id!);
+    await loadData();
+    NotificationService.instance.refreshUnreadCount();
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(AppStrings.t('home.deleted')),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: AppStrings.t('common.undo'),
+          onPressed: () async {
+            // Kembalikan dengan id yang sama supaya urutan & tautannya tidak berubah.
+            await DbHelper.instance.insertTransaction(tx);
+            Haptics.success();
+            await loadData();
+            NotificationService.instance.refreshUnreadCount();
+          },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(AppStrings.t('common.cancel'), style: TextStyle(color: AppColors.textMuted)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              if (tx.id != null) {
-                await DbHelper.instance.deleteTransaction(tx.id!);
-                loadData();
-                NotificationService.instance.refreshUnreadCount();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(AppStrings.t('home.deleted')),
-                      backgroundColor: AppColors.expense,
-                    ),
-                  );
-                }
-              }
-            },
-            child: Text(AppStrings.t('common.delete'), style: TextStyle(color: Colors.white)),
-          ),
-        ],
       ),
     );
   }

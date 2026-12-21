@@ -9,6 +9,8 @@ import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'core/database/db_helper.dart';
 import 'core/l10n/app_strings.dart';
 import 'widgets/glass_card.dart';
+import 'widgets/paw_tap_layer.dart';
+import 'core/utils/haptics.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/main_screen.dart';
 
@@ -39,6 +41,10 @@ void main() async {
     // Mode hemat baterai: matikan blur kaca agar ringan di HP kelas bawah.
     final saver = await DbHelper.instance.getSetting('battery_saver');
     GlassCard.blurEnabled = saver != 'true';
+    Haptics.enabled =
+        await DbHelper.instance.getSetting('haptics_enabled') != 'false';
+    PawTapLayer.enabled =
+        await DbHelper.instance.getSetting('paw_effect') != 'false';
   } catch (_) {}
 
   runApp(const FinlixApp());
@@ -70,6 +76,9 @@ class FinlixApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
+            // Jejak kaki shiba di setiap ketukan (di atas semua layar & dialog).
+            builder: (context, child) =>
+                PawTapLayer(child: child ?? const SizedBox.shrink()),
             home: const MainScreen(),
           );
         },
