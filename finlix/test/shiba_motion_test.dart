@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:finlix/core/art/shiba_art.dart';
+import 'package:finlix/core/art/shiba_walk.dart';
 import 'package:finlix/core/theme/app_theme.dart';
 import 'package:finlix/widgets/confetti_burst.dart';
 import 'package:finlix/widgets/glass_card.dart';
@@ -10,12 +11,12 @@ import 'package:finlix/widgets/walking_shiba.dart';
 
 void main() {
   group('Seni shiba berlapis', () {
-    test('pose badan penuh terpecah jadi empat lapisan SVG', () {
+    test('pose badan penuh terpecah jadi tiga lapisan SVG', () {
       for (final pose in [ShibaPose.sit, ShibaPose.sleepy, ShibaPose.celebrate]) {
         for (final dark in [false, true]) {
           final parts = ShibaArt.parts(pose, dark: dark);
           expect(parts, isNotNull, reason: '$pose');
-          for (final svg in [parts!.tail, parts.torso, parts.head, parts.front]) {
+          for (final svg in [parts!.tail, parts.torso, parts.head]) {
             expect(svg.startsWith('<svg'), isTrue);
             expect(svg.endsWith('</svg>'), isTrue);
           }
@@ -30,24 +31,27 @@ void main() {
       expect(ShibaArt.isFullBody(ShibaPose.peekHappy), isFalse);
     });
 
-    test('lapisan shiba tampak samping lengkap di mode terang dan gelap', () {
+    testWidgets('shiba berjalan bisa digambar di semua fase, terang dan gelap', (tester) async {
       for (final dark in [false, true]) {
-        final layers = [
-          ShibaArt.walkShadow(dark: dark),
-          ShibaArt.walkTail(dark: dark),
-          ShibaArt.walkTorso(dark: dark),
-          ShibaArt.walkHead(dark: dark),
-          for (final x in ShibaArt.walkLegX) ...[
-            ShibaArt.walkThigh(x, far: true, dark: dark),
-            ShibaArt.walkShin(x, far: false, dark: dark),
-          ],
-        ];
-        for (final svg in layers) {
-          expect(svg.startsWith('<svg'), isTrue);
-          expect(svg.endsWith('</svg>'), isTrue);
-          expect(svg.contains('viewBox="0 0 230 160"'), isTrue);
+        for (var i = 0; i <= 24; i++) {
+          await tester.pumpWidget(
+            Center(
+              child: CustomPaint(
+                size: const Size(135, 100),
+                painter: ShibaWalkPainter(phase: i / 24, dark: dark),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: 'fase $i, gelap $dark');
         }
       }
+    });
+
+    test('lama melintas mengikuti lebar layar (telapak tidak meluncur)', () {
+      final narrow = WalkingShiba.crossingTime(360, 132);
+      final wide = WalkingShiba.crossingTime(720, 132);
+      expect(narrow.inSeconds, inInclusiveRange(8, 14));
+      expect(wide, greaterThan(narrow));
     });
   });
 
@@ -60,8 +64,8 @@ void main() {
           ),
         ),
       );
-      // Empat lapisan: ekor, badan, kepala, kaki depan.
-      expect(find.byType(SvgPicture), findsNWidgets(4));
+      // Tiga lapisan: ekor, badan, kepala.
+      expect(find.byType(SvgPicture), findsNWidgets(3));
       // Lewati beberapa detik: gerak acak (lompat/miring/geleng/ekor) boleh berjalan.
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 700));
@@ -99,7 +103,7 @@ void main() {
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 700));
       }
-      expect(find.byType(SvgPicture), findsNWidgets(4));
+      expect(find.byType(SvgPicture), findsNWidgets(3));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -134,7 +138,6 @@ void main() {
                   firstDelay: Duration(milliseconds: 50),
                   minGap: Duration(seconds: 30),
                   maxGap: Duration(seconds: 31),
-                  walkDuration: Duration(seconds: 2),
                 ),
               ],
             ),
@@ -142,14 +145,14 @@ void main() {
         ),
       );
       // Belum jalan.
-      expect(find.byType(SvgPicture), findsNothing);
+      final dog = find.byKey(const ValueKey('walking-shiba'));
+      expect(dog, findsNothing);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 500));
-      // Sedang berjalan: bayangan, ekor, badan, kepala, 4 paha, 4 betis = 12 lapisan.
-      expect(find.byType(SvgPicture), findsNWidgets(12));
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump(const Duration(milliseconds: 1500));
-      expect(find.byType(SvgPicture), findsNothing);
+      expect(dog, findsOneWidget);
+      await tester.pump(WalkingShiba.crossingTime(800, 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(dog, findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -176,7 +179,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('ganti tema ke gelap saat shiba berjalan mengganti seluruh lapisan', (tester) async {
+    testWidgets('ganti tema ke gelap saat shiba berjalan langsung mengganti warnanya', (tester) async {
       addTearDown(() => AppTheme.themeNotifier.value = 'warm_peach');
       AppTheme.themeNotifier.value = 'warm_peach';
       await tester.pumpWidget(
@@ -187,7 +190,6 @@ void main() {
                 WalkingShiba(
                   size: 100,
                   firstDelay: Duration(milliseconds: 10),
-                  walkDuration: Duration(seconds: 3),
                 ),
               ],
             ),
@@ -196,12 +198,16 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byKey(const ValueKey('walk-head-light-100.0')), findsOneWidget);
+      bool isDark() {
+        final paint = tester.widget<CustomPaint>(find.byKey(const ValueKey('walking-shiba')));
+        return (paint.painter! as ShibaWalkPainter).dark;
+      }
+
+      expect(isDark(), isFalse);
       AppTheme.themeNotifier.value = 'dark';
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(const ValueKey('walk-head-dark-100.0')), findsOneWidget);
-      expect(find.byKey(const ValueKey('walk-head-light-100.0')), findsNothing);
+      expect(isDark(), isTrue);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -222,7 +228,6 @@ void main() {
                 const WalkingShiba(
                   size: 100,
                   firstDelay: Duration(milliseconds: 10),
-                  walkDuration: Duration(seconds: 2),
                 ),
               ],
             ),

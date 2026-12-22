@@ -47,8 +47,10 @@ merespons setiap aksi, menghemat waktu), bukan sekadar banyak animasi.
 - [x] **Ekor bergoyang** (pelan saat tenang, cepat saat senang) dan **kepala menggeleng sendiri**: pose badan penuh
       dipecah jadi lapisan ekor/badan/kepala/kaki (`ShibaArt.parts`), dipakai `ReactiveShiba`.
 - [x] Ketuk 5x cepat: melompat tiga kali (tanpa berputar) + konfeti (`lib/widgets/confetti_burst.dart`).
+- [x] **Model shiba kedua** di semua layar, stiker, splash, dan ikon aplikasi ("Intip koin"): `ShibaArt`, palet `ShibaCoat`.
 - [x] **Shiba berjalan dari samping** melintasi layar di atas bilah navigasi tiap 20-42 detik, pertama kali ±8 detik
-      setelah aplikasi dibuka (`lib/widgets/walking_shiba.dart`): kaki dua ruas dengan lutut, badan naik-turun, ekor goyang.
+      setelah aplikasi dibuka (`lib/widgets/walking_shiba.dart`): digambar `ShibaWalkPainter`
+      (`lib/core/art/shiba_walk.dart`), telapak diam saat menapak, kecepatan mengikuti langkah.
       Berhenti saat mode hemat baterai.
 - [x] Bilah navigasi: ikon tab membal saat dipilih; tombol + menciut, plus berputar 90 derajat, cincin menyebar.
 - [x] Pergantian tab memudar sambil naik tipis. Konfeti saat transaksi baru tersimpan dan saat pot baru tercapai.

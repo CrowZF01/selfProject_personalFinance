@@ -1,4 +1,7 @@
+import 'package:flutter/painting.dart' show Alignment;
+
 /// Gambar maskot shiba inu FinLix sebagai string SVG (digambar sendiri, bukan tiruan karakter mana pun).
+/// Model kedua (22 Des 2026): topeng krem, titik alis, pipi mengembang, kalung berliontin koin.
 ///
 /// Satu desain dipakai di semua layar, hanya pose dan ekspresinya yang berbeda:
 /// - [ShibaPose.peek]/[ShibaPose.peekHappy]/[ShibaPose.peekWorried]/[ShibaPose.peekSleepy]: kepala + dua
@@ -6,334 +9,275 @@
 /// - [ShibaPose.avatar]: kepala saja (tanpa cakar), untuk lingkaran avatar.
 /// - [ShibaPose.sit]/[ShibaPose.sleepy]/[ShibaPose.celebrate]: badan penuh duduk.
 ///
+/// Shiba yang berjalan (tampak samping) ada di `shiba_walk.dart`, memakai palet [ShibaCoat] yang sama.
 /// Mode gelap memakai warna shiba *black and tan* (arang dengan aksen cokelat muda).
 enum ShibaPose { peek, peekHappy, peekWorried, peekSleepy, avatar, sit, sleepy, celebrate }
 
-class _Coat {
-  const _Coat({
+/// Palet bulu shiba (heksadesimal `#RRGGBB`).
+class ShibaCoat {
+  const ShibaCoat({
     required this.coat,
-    required this.coatStroke,
+    required this.shade,
+    required this.line,
     required this.cream,
-    required this.creamStroke,
-    required this.innerEar,
-    required this.blush,
+    required this.cline,
+    required this.ear,
     required this.ink,
+    required this.blush,
     required this.brow,
+    required this.col,
+    required this.coin,
+    required this.coin2,
   });
 
+  /// Bulu utama.
   final String coat;
-  final String coatStroke;
+  /// Bulu sisi jauh / bayangan.
+  final String shade;
+  /// Garis tepi.
+  final String line;
+  /// Pipi, dada, kaki (urajiro).
   final String cream;
-  final String creamStroke;
-  final String innerEar;
-  final String blush;
+  /// Garis di atas bagian krem; kaki jauh.
+  final String cline;
+  /// Bagian dalam telinga.
+  final String ear;
+  /// Mata, hidung, mulut.
   final String ink;
+  /// Rona pipi.
+  final String blush;
+  /// Titik alis.
   final String brow;
+  /// Kalung.
+  final String col;
+  /// Liontin koin.
+  final String coin;
+  /// Garis koin.
+  final String coin2;
+
+  static const light = ShibaCoat(
+    coat: '#F8B26A',
+    shade: '#EB9A50',
+    line: '#D98A45',
+    cream: '#FFF8EC',
+    cline: '#EBC79E',
+    ear: '#FFD9C9',
+    ink: '#43302B',
+    blush: '#FF9FA8',
+    brow: '#FFF3DF',
+    col: '#E8798A',
+    coin: '#FFD166',
+    coin2: '#E2A52E',
+  );
+
+  static const dark = ShibaCoat(
+    coat: '#5F4B43',
+    shade: '#4A3933',
+    line: '#2F2420',
+    cream: '#EFD0A6',
+    cline: '#B99468',
+    ear: '#B98672',
+    ink: '#16100E',
+    blush: '#F08C98',
+    brow: '#E9BE86',
+    col: '#D9687A',
+    coin: '#FFD166',
+    coin2: '#D19A2E',
+  );
+
+  static ShibaCoat of({required bool dark}) => dark ? ShibaCoat.dark : light;
 }
 
-/// Lapisan SVG shiba badan penuh (urutan gambar: ekor, badan, kepala, kaki depan).
+/// Lapisan SVG shiba badan penuh (urutan gambar: ekor, badan, kepala).
 class ShibaParts {
-  const ShibaParts({
-    required this.tail,
-    required this.torso,
-    required this.head,
-    required this.front,
-  });
+  const ShibaParts({required this.tail, required this.torso, required this.head});
 
   final String tail;
   final String torso;
   final String head;
-  final String front;
 }
 
-class ShibaArt {
-  static const _light = _Coat(
-    coat: '#FFCFA0',
-    coatStroke: '#F6B985',
-    cream: '#FFF8EE',
-    creamStroke: '#F2CDAE',
-    innerEar: '#FFDDD8',
-    blush: '#FFB8C6',
-    ink: '#4A3A3C',
-    brow: '#FFF8EE',
-  );
+enum _Face { calm, happy, sleepy, worried }
 
-  // Black and tan: badan arang hangat, pipi/dada/alis cokelat muda.
-  static const _dark = _Coat(
-    coat: '#5C4A44',
-    coatStroke: '#3E312D',
-    cream: '#EBCBA0',
-    creamStroke: '#C9A77C',
-    innerEar: '#B98A74',
-    blush: '#FF9FB0',
-    ink: '#1B1513',
-    brow: '#E2B27C',
-  );
+class ShibaArt {
+  static const String _fullBox = '0 0 200 214';
+  static const String _peekBox = '16 4 168 168';
+  static const String _avatarBox = '9 2 182 180';
+
+  /// Titik putar ekor dan leher pada pose badan penuh (relatif terhadap kotak gambar).
+  static const Alignment tailPivot = Alignment(134 / 200 * 2 - 1, 198 / 214 * 2 - 1);
+  static const Alignment headPivot = Alignment(0, 124 / 214 * 2 - 1);
 
   /// Rasio tinggi/lebar tiap pose, untuk menghitung ukuran widget.
   static double aspect(ShibaPose pose) {
-    switch (pose) {
-      case ShibaPose.peek:
-      case ShibaPose.peekHappy:
-      case ShibaPose.peekWorried:
-      case ShibaPose.peekSleepy:
-        return 1.0;
-      case ShibaPose.avatar:
-        return 104 / 108;
-      case ShibaPose.sit:
-      case ShibaPose.sleepy:
-      case ShibaPose.celebrate:
-        return 150 / 160;
-    }
+    if (isFullBody(pose)) return 214 / 200;
+    return pose == ShibaPose.avatar ? 180 / 182 : 1.0;
   }
 
+  /// Apakah pose ini badan penuh (bisa dipecah jadi lapisan ekor/badan/kepala).
+  static bool isFullBody(ShibaPose pose) =>
+      pose == ShibaPose.sit || pose == ShibaPose.sleepy || pose == ShibaPose.celebrate;
+
   static String svg(ShibaPose pose, {bool dark = false}) {
-    final c = dark ? _dark : _light;
-    switch (pose) {
-      case ShibaPose.peek:
-        return _wrap('26 6 108 108', _head(c, happy: false) + _frontPaws(c));
-      case ShibaPose.peekHappy:
-        return _wrap('26 6 108 108', _head(c, happy: true) + _frontPaws(c));
-      case ShibaPose.peekWorried:
-        return _wrap(
-          '26 6 108 108',
-          _head(c, worried: true) + _frontPaws(c) + _sweat(),
-        );
-      case ShibaPose.peekSleepy:
-        return _wrap('26 6 108 108', _head(c, sleepy: true) + _frontPaws(c) + _zzzSmall(dark));
-      case ShibaPose.avatar:
-        return _wrap('26 6 108 104', _head(c, happy: false));
-      case ShibaPose.sit:
-        return _wrap('0 0 160 150', _body(c) + _head(c, happy: false) + _sitPaws(c));
-      case ShibaPose.sleepy:
-        return _wrap(
-          '0 0 160 150',
-          _body(c) + _head(c, sleepy: true) + _sitPaws(c) + _zzz(dark),
-        );
-      case ShibaPose.celebrate:
-        return _wrap(
-          '0 0 160 150',
-          _confetti() +
-              _body(c) +
-              _head(c, happy: true, openMouth: true) +
-              _raisedPaws(c) +
-              _sitPaws(c),
-        );
-    }
+    final c = ShibaCoat.of(dark: dark);
+    return switch (pose) {
+      ShibaPose.peek => _wrap(_peekBox, _head(c, _Face.calm) + _peekPaws(c)),
+      ShibaPose.peekHappy => _wrap(_peekBox, _head(c, _Face.happy) + _peekPaws(c)),
+      ShibaPose.peekWorried => _wrap(_peekBox, _head(c, _Face.worried) + _peekPaws(c) + _sweat),
+      ShibaPose.peekSleepy => _wrap(_peekBox, _head(c, _Face.sleepy) + _peekPaws(c) + _zzzSmall(c)),
+      ShibaPose.avatar => _wrap(_avatarBox, _head(c, _Face.calm)),
+      ShibaPose.sit => _wrap(_fullBox, _tail(c) + _sitTorso(c) + _bodyHead(c, _Face.calm)),
+      ShibaPose.sleepy =>
+        _wrap(_fullBox, _tail(c) + _sitTorso(c) + _bodyHead(c, _Face.sleepy) + _zzz(c)),
+      ShibaPose.celebrate =>
+        _wrap(_fullBox, _tail(c) + _celebrateTorso(c) + _bodyHead(c, _Face.happy)),
+    };
+  }
+
+  /// Pose badan penuh dipecah jadi tiga lapisan SVG berukuran sama supaya ekor dan kepala bisa
+  /// digerakkan sendiri-sendiri (di [tailPivot] dan [headPivot]). Pose lain: null.
+  static ShibaParts? parts(ShibaPose pose, {bool dark = false}) {
+    if (!isFullBody(pose)) return null;
+    final c = ShibaCoat.of(dark: dark);
+    final celebrate = pose == ShibaPose.celebrate;
+    final face = celebrate
+        ? _Face.happy
+        : pose == ShibaPose.sleepy
+            ? _Face.sleepy
+            : _Face.calm;
+    return ShibaParts(
+      tail: _wrap(_fullBox, _tail(c)),
+      torso: _wrap(_fullBox, celebrate ? _celebrateTorso(c) : _sitTorso(c)),
+      head: _wrap(_fullBox, _bodyHead(c, face)),
+    );
   }
 
   static String _wrap(String viewBox, String inner) =>
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="$viewBox">$inner</svg>';
 
-  static String _body(_Coat c) => _tail(c) + _torso(c);
+  /// Kepala pada ukuran dan posisi untuk badan penuh.
+  static String _bodyHead(ShibaCoat c, _Face face) =>
+      '<g transform="translate(14 -10) scale(0.86)">${_head(c, face)}</g>';
 
-  static String _tail(_Coat c) =>
-      '<path d="M110 126C142 130 154 102 138 90C150 108 132 118 108 114Z" fill="${c.coat}" stroke="${c.coatStroke}" stroke-width="1.5" stroke-linejoin="round"/>';
-
-  static String _torso(_Coat c) =>
-      '<ellipse cx="80" cy="118" rx="36" ry="30" fill="${c.coat}" stroke="${c.coatStroke}" stroke-width="1.5"/>'
-      '<ellipse cx="80" cy="124" rx="21" ry="24" fill="${c.cream}"/>';
-
-  /// Apakah pose ini badan penuh (bisa dipecah jadi lapisan ekor/badan/kepala/kaki).
-  static bool isFullBody(ShibaPose pose) =>
-      pose == ShibaPose.sit || pose == ShibaPose.sleepy || pose == ShibaPose.celebrate;
-
-  /// Pose badan penuh dipecah jadi empat lapisan SVG berukuran sama (viewBox 160x150) supaya
-  /// ekor dan kepala bisa digerakkan sendiri-sendiri. Pose lain: null.
-  static ShibaParts? parts(ShibaPose pose, {bool dark = false}) {
-    if (!isFullBody(pose)) return null;
-    final c = dark ? _dark : _light;
-    const vb = '0 0 160 150';
-    switch (pose) {
-      case ShibaPose.sit:
-        return ShibaParts(
-          tail: _wrap(vb, _tail(c)),
-          torso: _wrap(vb, _torso(c)),
-          head: _wrap(vb, _head(c, happy: false)),
-          front: _wrap(vb, _sitPaws(c)),
-        );
-      case ShibaPose.sleepy:
-        return ShibaParts(
-          tail: _wrap(vb, _tail(c)),
-          torso: _wrap(vb, _torso(c)),
-          head: _wrap(vb, _head(c, sleepy: true)),
-          front: _wrap(vb, _sitPaws(c)),
-        );
-      case ShibaPose.celebrate:
-        return ShibaParts(
-          tail: _wrap(vb, _tail(c)),
-          torso: _wrap(vb, _confetti() + _torso(c)),
-          head: _wrap(vb, _head(c, happy: true, openMouth: true)),
-          front: _wrap(vb, _raisedPaws(c) + _sitPaws(c)),
-        );
-      default:
-        return null;
-    }
+  static String _head(ShibaCoat c, _Face face) {
+    final eyes = switch (face) {
+      _Face.happy =>
+          '<path d="M59 98Q69 84 79 98" fill="none" stroke="${c.ink}" stroke-width="4.4" stroke-linecap="round"/>'
+          '<g transform="translate(200 0) scale(-1 1)">'
+          '<path d="M59 98Q69 84 79 98" fill="none" stroke="${c.ink}" stroke-width="4.4" stroke-linecap="round"/>'
+          '</g>',
+      _Face.sleepy =>
+          '<path d="M59 94Q69 103 79 94" fill="none" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/>'
+          '<g transform="translate(200 0) scale(-1 1)">'
+          '<path d="M59 94Q69 103 79 94" fill="none" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/>'
+          '</g>',
+      _ =>
+          '<ellipse cx="69" cy="95" rx="6.8" ry="8" fill="${c.ink}"/>'
+          '<circle cx="71.6" cy="91.800" r="2.8" fill="#fff"/>'
+          '<circle cx="67" cy="98.500" r="1.3" fill="#fff"/>'
+          '<g transform="translate(200 0) scale(-1 1)">'
+          '<ellipse cx="69" cy="95" rx="6.8" ry="8" fill="${c.ink}"/>'
+          '<circle cx="66.4" cy="91.800" r="2.8" fill="#fff"/>'
+          '<circle cx="71" cy="98.500" r="1.3" fill="#fff"/>'
+          '</g>',
+    };
+    final mouth = switch (face) {
+      _Face.happy =>
+          '<path d="M86 129Q93 134 100 129Q107 134 114 129C115 142 109 150 100 150C91 150 85 142 86 129Z" fill="#8A3B40"/>'
+          '<path d="M91 142Q100 134 109 142Q106 150 100 150Q94 150 91 142Z" fill="#FF8F9C"/>'
+          '<path d="M100 124V129M84 128Q93 136 100 129Q107 136 116 128" fill="none" stroke="${c.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+      _Face.worried =>
+          '<path d="M100 125V129M88 136Q94 130 100 134Q106 138 112 132" fill="none" stroke="${c.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+      _ =>
+          '<path d="M100 125V130M86 130Q93 139 100 130Q107 139 114 130" fill="none" stroke="${c.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+    };
+    final brows = face == _Face.worried ? _worriedBrows(c) : _brows(c);
+    return '${_skull(c)}$brows$eyes${_nose(c)}$mouth';
   }
 
-  static String _sitPaws(_Coat c) =>
-      '<ellipse cx="66" cy="144" rx="10" ry="6.5" fill="${c.cream}" stroke="${c.creamStroke}" stroke-width="1.5"/>'
-      '<ellipse cx="94" cy="144" rx="10" ry="6.5" fill="${c.cream}" stroke="${c.creamStroke}" stroke-width="1.5"/>';
+  /// Telinga, wajah, dan topeng krem.
+  static String _skull(ShibaCoat c) =>
+      '<path d="M41 86C32 58 33 32 41 19C45 13 53 14 58 19C71 31 83 41 92 50C70 53 53 66 41 86Z" fill="${c.coat}" stroke="${c.line}" stroke-width="2" stroke-linejoin="round"/>'
+      '<path d="M49 68C43 50 44 36 48 30C51 27 54 28 57 31C65 39 72 45 78 50C66 53 56 59 49 68Z" fill="${c.ear}"/>'
+      '<g transform="translate(200 0) scale(-1 1)">'
+      '<path d="M41 86C32 58 33 32 41 19C45 13 53 14 58 19C71 31 83 41 92 50C70 53 53 66 41 86Z" fill="${c.coat}" stroke="${c.line}" stroke-width="2" stroke-linejoin="round"/>'
+      '<path d="M49 68C43 50 44 36 48 30C51 27 54 28 57 31C65 39 72 45 78 50C66 53 56 59 49 68Z" fill="${c.ear}"/>'
+      '</g>'
+      '<path d="M100 42C125 42 146 52 156 74C162 88 169 100 174 116C176 122 171 125 164 125C160 149 134 167 100 167C66 167 40 149 36 125C29 125 24 122 26 116C31 100 38 88 44 74C54 52 75 42 100 42Z" fill="${c.coat}"/>'
+      '<path d="M27.2 112.4C38.7 99.6 50.1 99.5 60.0 107.0C70 114 80 112 86 104C90 99 95 97 100 97C105 97 110 99 114 104C120 112 130 114 140 107C149.9 99.5 161.3 99.6 172.8 112.4C173.2 113.6 173.6 114.8 174.0 116.0C176 122 171 125 164 125C160 149 134 167 100 167C66 167 40 149 36 125C29 125 24 122 26 116C26.4 114.8 26.8 113.6 27.2 112.4Z" fill="${c.cream}"/>'
+      '<path d="M100 42C125 42 146 52 156 74C162 88 169 100 174 116C176 122 171 125 164 125C160 149 134 167 100 167C66 167 40 149 36 125C29 125 24 122 26 116C31 100 38 88 44 74C54 52 75 42 100 42Z" fill="none" stroke="${c.line}" stroke-width="2" stroke-linejoin="round"/>';
 
-  static String _frontPaws(_Coat c) =>
-      '<ellipse cx="56" cy="107" rx="12" ry="7.5" fill="${c.cream}" stroke="${c.creamStroke}" stroke-width="1.5"/>'
-      '<ellipse cx="104" cy="107" rx="12" ry="7.5" fill="${c.cream}" stroke="${c.creamStroke}" stroke-width="1.5"/>';
+  static String _brows(ShibaCoat c) =>
+      '<ellipse cx="72" cy="74" rx="6.500" ry="4.2" fill="${c.brow}" transform="rotate(16 72 74)"/>'
+      '<g transform="translate(200 0) scale(-1 1)">'
+      '<ellipse cx="72" cy="74" rx="6.500" ry="4.2" fill="${c.brow}" transform="rotate(16 72 74)"/>'
+      '</g>';
 
-  static String _raisedPaws(_Coat c) =>
-      '<ellipse cx="28" cy="100" rx="8" ry="13" fill="${c.cream}" stroke="${c.creamStroke}" stroke-width="1.5" transform="rotate(-25 28 100)"/>'
-      '<ellipse cx="132" cy="100" rx="8" ry="13" fill="${c.cream}" stroke="${c.creamStroke}" stroke-width="1.5" transform="rotate(25 132 100)"/>';
+  /// Alis cemas: miring ke luar.
+  static String _worriedBrows(ShibaCoat c) =>
+      '<ellipse cx="72" cy="74" rx="6.500" ry="4.2" fill="${c.brow}" transform="rotate(-28 72 74)"/>'
+      '<g transform="translate(200 0) scale(-1 1)">'
+      '<ellipse cx="72" cy="74" rx="6.500" ry="4.2" fill="${c.brow}" transform="rotate(-28 72 74)"/>'
+      '</g>';
 
-  static String _zzz(bool dark) {
-    final fill = dark ? '#E2B27C' : '#D9A066';
-    // Digambar dengan path (flutter_svg tidak menampilkan elemen <text>).
-    return '<path d="M119 17h10l-10 11h10" fill="none" stroke="$fill" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'
-        '<path d="M135 6h7l-7 8h7" fill="none" stroke="$fill" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
-  }
+  /// Rona pipi dan hidung.
+  static String _nose(ShibaCoat c) =>
+      '<ellipse cx="50" cy="118" rx="9" ry="5.600" fill="${c.blush}" opacity=".6"/>'
+      '<ellipse cx="150" cy="118" rx="9" ry="5.600" fill="${c.blush}" opacity=".6"/>'
+      '<path d="M90 114C90 110 95 109 100 109C105 109 110 110 110 114C110 119 104 124 100 124C96 124 90 119 90 114Z" fill="${c.ink}"/>'
+      '<ellipse cx="96.500" cy="112.500" rx="3.2" ry="1.500" fill="#fff" opacity=".5"/>';
 
-  /// 'zZ' kecil di dalam kotak pandang pose mengintip.
-  static String _zzzSmall(bool dark) {
-    final fill = dark ? '#E2B27C' : '#D9A066';
-    return '<path d="M112 14h7l-7 8h7" fill="none" stroke="$fill" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
-        '<path d="M123 8h5l-5 6h5" fill="none" stroke="$fill" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
-  }
+  static String _peekPaws(ShibaCoat c) =>
+      '<path d="M36 158C36 140 76 140 76 158C76 172 36 172 36 158Z" fill="${c.cream}" stroke="${c.line}" stroke-width="2"/>'
+      '<path d="M50 159v7M62 159v7" stroke="${c.cline}" stroke-width="2.2" stroke-linecap="round"/>'
+      '<path d="M124 158C124 140 164 140 164 158C164 172 124 172 124 158Z" fill="${c.cream}" stroke="${c.line}" stroke-width="2"/>'
+      '<path d="M138 159v7M150 159v7" stroke="${c.cline}" stroke-width="2.2" stroke-linecap="round"/>';
 
-  /// Setetes keringat biru di samping kepala (cemas).
-  static String _sweat() =>
-      '<path d="M121 36Q127 46 124 50Q120 53 117 50Q115 46 121 36Z" fill="#A9D8F5" stroke="#7FB9DE" stroke-width="1.2"/>'
-      '<ellipse cx="119.6" cy="47" rx="1.2" ry="1.8" fill="#fff" opacity=".8"/>';
+  static String _tail(ShibaCoat c) =>
+      '<path d="M132 200C164 206 184 190 180 168C176 150 154 152 156 168" fill="none" stroke="${c.line}" stroke-width="25" stroke-linecap="round"/>'
+      '<path d="M132 200C164 206 184 190 180 168C176 150 154 152 156 168" fill="none" stroke="${c.coat}" stroke-width="21" stroke-linecap="round"/>'
+      '<path d="M171 178C172 166 164 162 160 168" fill="none" stroke="${c.cream}" stroke-width="8" stroke-linecap="round"/>';
 
-  static String _confetti() =>
-      '<rect x="12" y="20" width="8" height="8" rx="2" fill="#FFA9C2" transform="rotate(20 16 24)"/>'
-      '<rect x="140" y="26" width="8" height="8" rx="2" fill="#FFC48F" transform="rotate(-25 144 30)"/>'
-      '<circle cx="22" cy="60" r="4" fill="#FFD98A"/>'
-      '<circle cx="142" cy="64" r="4" fill="#FFB8C6"/>';
+  /// Badan, dada, kaki depan, kalung.
+  static String _sitTorso(ShibaCoat c) =>
+      '<path d="M100 112C132 112 150 146 152 180C153 202 142 209 100 209C58 209 47 202 48 180C50 146 68 112 100 112Z" fill="${c.coat}" stroke="${c.line}" stroke-width="2"/>'
+      '<path d="M100 128C122 128 130 150 128 176C127 194 116 202 100 202C84 202 73 194 72 176C70 150 78 128 100 128Z" fill="${c.cream}"/>'
+      '<path d="M72 160C72 176 71 190 70 200C70 211 94 211 94 200C93 190 92 176 92 160" fill="${c.cream}"/>'
+      '<path d="M69 200C69 192 95 192 95 200C95 212 69 212 69 200Z" fill="${c.cream}" stroke="${c.cline}" stroke-width="2"/>'
+      '<path d="M108 160C108 176 107 190 106 200C106 211 130 211 130 200C129 190 128 176 128 160" fill="${c.cream}"/>'
+      '<path d="M105 200C105 192 131 192 131 200C131 212 105 212 105 200Z" fill="${c.cream}" stroke="${c.cline}" stroke-width="2"/>'
+      '<path d="M62 126C78 142 122 142 138 126" fill="none" stroke="${c.col}" stroke-width="9" stroke-linecap="round"/>'
+      '<circle cx="100" cy="146" r="9" fill="${c.coin}" stroke="${c.coin2}" stroke-width="2.2"/>';
 
-  static String _head(
-    _Coat c, {
-    bool happy = false,
-    bool sleepy = false,
-    bool openMouth = false,
-    bool worried = false,
-  }) {
-    final String eyes;
-    if (sleepy) {
-      eyes =
-          '<path d="M52 68Q60 75 68 68M92 68Q100 75 108 68" stroke="${c.ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
-    } else if (happy) {
-      eyes =
-          '<path d="M52 68Q60 57 68 68M92 68Q100 57 108 68" stroke="${c.ink}" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
-    } else {
-      eyes =
-          '<ellipse cx="60" cy="64" rx="5.5" ry="6.5" fill="${c.ink}"/><ellipse cx="100" cy="64" rx="5.5" ry="6.5" fill="${c.ink}"/>'
-          '<circle cx="62" cy="61.5" r="2.2" fill="#fff"/><circle cx="102" cy="61.5" r="2.2" fill="#fff"/>'
-          '<circle cx="58.5" cy="67" r="1" fill="#fff"/><circle cx="98.5" cy="67" r="1" fill="#fff"/>';
-    }
-    final String mouth = worried
-        ? '<path d="M80 83V86M72 91Q76 87 80 90Q84 93 88 89" stroke="${c.ink}" stroke-width="2" fill="none" stroke-linecap="round"/>'
-        : openMouth
-        ? '<path d="M71 85Q80 102 89 85Z" fill="#FF9AA8" stroke="${c.ink}" stroke-width="2" stroke-linejoin="round"/>'
-        : '<path d="M80 83V87M73 88Q76.5 93 80 87Q83.5 93 87 88" stroke="${c.ink}" stroke-width="2" fill="none" stroke-linecap="round"/>';
-    return '<path d="M36 52Q28 16 42 10Q50 10 70 28Z" fill="${c.coat}" stroke="${c.coatStroke}" stroke-width="1.5" stroke-linejoin="round"/>'
-        '<path d="M124 52Q132 16 118 10Q110 10 90 28Z" fill="${c.coat}" stroke="${c.coatStroke}" stroke-width="1.5" stroke-linejoin="round"/>'
-        '<path d="M42 44Q38 24 45 18Q51 19 62 30Z" fill="${c.innerEar}"/>'
-        '<path d="M118 44Q122 24 115 18Q109 19 98 30Z" fill="${c.innerEar}"/>'
-        '<ellipse cx="80" cy="66" rx="50" ry="38" fill="${c.coat}" stroke="${c.coatStroke}" stroke-width="1.5"/>'
-        '<path d="M32 70C30 88 46 104 64 105C72 108 88 108 96 105C114 104 130 88 128 70C114 80 100 76 80 78C60 76 46 80 32 70Z" fill="${c.cream}"/>'
-        '${worried ? '<ellipse cx="60" cy="52" rx="3.8" ry="2" fill="${c.brow}" transform="rotate(-22 60 52)"/><ellipse cx="100" cy="52" rx="3.8" ry="2" fill="${c.brow}" transform="rotate(22 100 52)"/>' : '<ellipse cx="60" cy="53" rx="3.5" ry="2.2" fill="${c.brow}"/><ellipse cx="100" cy="53" rx="3.5" ry="2.2" fill="${c.brow}"/>'}'
-        '$eyes'
-        '<ellipse cx="80" cy="79" rx="5" ry="3.6" fill="${c.ink}"/>'
-        '$mouth'
-        '<ellipse cx="46" cy="80" rx="6" ry="3.8" fill="${c.blush}" opacity=".7"/><ellipse cx="114" cy="80" rx="6" ry="3.8" fill="${c.blush}" opacity=".7"/>';
-  }
+  /// Badan dengan dua kaki depan terangkat + konfeti.
+  static String _celebrateTorso(ShibaCoat c) =>
+      '<rect x="8" y="40" width="9" height="9" rx="2" fill="#FF9FB4" transform="rotate(20 12 44)"/>'
+      '<rect x="182" y="56" width="9" height="9" rx="2" fill="#FFC48F" transform="rotate(-25 186 60)"/>'
+      '<circle cx="16" cy="88" r="4.5" fill="#FFD166"/>'
+      '<circle cx="188" cy="104" r="4.5" fill="#A8D8C0"/>'
+      '<path d="M60 160C46 160 34 150 30 138" fill="none" stroke="${c.line}" stroke-width="22" stroke-linecap="round"/>'
+      '<path d="M60 160C46 160 34 150 30 138" fill="none" stroke="${c.coat}" stroke-width="18" stroke-linecap="round"/>'
+      '<path d="M20 137C18 124 40 119 43 133C45 143 41 149 34 150C26 151 21 146 20 137Z" fill="${c.cream}" stroke="${c.line}" stroke-width="2"/>'
+      '<g transform="translate(200 0) scale(-1 1)">'
+      '<path d="M60 160C46 160 34 150 30 138" fill="none" stroke="${c.line}" stroke-width="22" stroke-linecap="round"/>'
+      '<path d="M60 160C46 160 34 150 30 138" fill="none" stroke="${c.coat}" stroke-width="18" stroke-linecap="round"/>'
+      '<path d="M20 137C18 124 40 119 43 133C45 143 41 149 34 150C26 151 21 146 20 137Z" fill="${c.cream}" stroke="${c.line}" stroke-width="2"/>'
+      '</g>'
+      '<path d="M100 112C132 112 150 146 152 180C153 202 142 209 100 209C58 209 47 202 48 180C50 146 68 112 100 112Z" fill="${c.coat}" stroke="${c.line}" stroke-width="2"/>'
+      '<path d="M100 128C122 128 130 150 128 176C127 194 116 202 100 202C84 202 73 194 72 176C70 150 78 128 100 128Z" fill="${c.cream}"/>'
+      '<path d="M65 200C65 190 95 190 95 200C95 212 65 212 65 200Z" fill="${c.cream}" stroke="${c.cline}" stroke-width="2"/>'
+      '<path d="M105 200C105 190 135 190 135 200C135 212 105 212 105 200Z" fill="${c.cream}" stroke="${c.cline}" stroke-width="2"/>'
+      '<path d="M62 126C78 142 122 142 138 126" fill="none" stroke="${c.col}" stroke-width="9" stroke-linecap="round"/>'
+      '<circle cx="100" cy="146" r="9" fill="${c.coin}" stroke="${c.coin2}" stroke-width="2.2"/>';
 
-  // ---------------------------------------------------------------------------------------------
-  // Shiba tampak samping (menghadap kanan) untuk animasi berjalan. Semua lapisan memakai viewBox
-  // yang sama (230x160) supaya bisa ditumpuk dan diputar di titik sendi masing-masing.
-  // ---------------------------------------------------------------------------------------------
+  /// "zZ" untuk gambar diam (digambar dengan path: flutter_svg tidak menampilkan elemen teks).
+  static String _zzz(ShibaCoat c) =>
+      '<path d="M160 34h15l-15 16h15M181 13h11l-11 12h11" fill="none" stroke="${c.coin2}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
 
-  /// Rasio tinggi/lebar gambar tampak samping.
-  static const double walkAspect = 160 / 230;
+  static String _zzzSmall(ShibaCoat c) =>
+      '<path d="M154 24h11l-11 12h11M171 10h8l-8 9h8" fill="none" stroke="${c.coin2}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
 
-  /// Titik sendi (koordinat viewBox 230x160) untuk memutar bagian tubuh.
-  static const double walkHipY = 98;
-  static const double walkKneeY = 121;
-  static const double walkTailPivotX = 54;
-  static const double walkTailPivotY = 80;
-  static const double walkHeadPivotX = 140;
-  static const double walkHeadPivotY = 70;
-
-  /// Posisi x pinggul: kaki belakang jauh, depan jauh, belakang dekat, depan dekat.
-  static const List<double> walkLegX = [68, 138, 86, 152];
-
-  static String _walkWrap(String inner) =>
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 160">$inner</svg>';
-
-  static String walkShadow({bool dark = false}) => _walkWrap(
-        '<ellipse cx="112" cy="152" rx="70" ry="5" fill="${dark ? 'rgba(0,0,0,0.32)' : 'rgba(120,80,60,0.14)'}"/>',
-      );
-
-  static String walkTail({bool dark = false}) {
-    final c = dark ? _dark : _light;
-    const d = 'M62 76C36 78 30 48 48 40C64 34 80 46 70 58C64 64 56 58 60 52';
-    return _walkWrap(
-      '<path d="$d" fill="none" stroke="${c.coatStroke}" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>'
-      '<path d="$d" fill="none" stroke="${c.coat}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>'
-      '<path d="M44 66C40 56 44 50 50 46" fill="none" stroke="${c.cream}" stroke-width="5" stroke-linecap="round" opacity="0.9"/>',
-    );
-  }
-
-  static String walkTorso({bool dark = false}) {
-    final c = dark ? _dark : _light;
-    return _walkWrap(
-      '<path d="M54 74C58 56 92 52 116 56C140 58 156 70 156 90C156 108 134 114 110 114C82 114 56 110 53 90C52 84 53 78 54 74Z" fill="${c.coat}" stroke="${c.coatStroke}" stroke-width="1.5" stroke-linejoin="round"/>'
-      '<path d="M96 112C116 116 146 112 152 98C154 108 140 116 118 116C106 116 98 115 96 112Z" fill="${c.cream}"/>'
-      '<ellipse cx="148" cy="92" rx="9" ry="17" fill="${c.cream}" opacity="0.95"/>',
-    );
-  }
-
-  static String walkHead({bool dark = false}) {
-    final c = dark ? _dark : _light;
-    final farEar = dark ? '#4A3B36' : '#F0BC8C';
-    final farEarStroke = dark ? '#33271F' : '#E4A877';
-    return _walkWrap(
-      '<path d="M146 40L151 8L172 34Z" fill="$farEar" stroke="$farEarStroke" stroke-width="1.5" stroke-linejoin="round"/>'
-      '<path d="M140 62C138 40 156 30 172 34C184 38 192 48 204 56C210 60 210 68 202 71C192 74 182 76 172 78C154 82 142 76 140 62Z" fill="${c.coat}" stroke="${c.coatStroke}" stroke-width="1.5" stroke-linejoin="round"/>'
-      '<path d="M160 76C168 70 178 66 190 64C198 62 206 62 207 66C208 70 202 72 196 73C186 75 176 77 166 80Z" fill="${c.cream}"/>'
-      '<path d="M150 70C156 78 168 80 174 78C168 72 160 70 150 70Z" fill="${c.cream}"/>'
-      '<path d="M158 36L171 4L187 40Z" fill="${c.coat}" stroke="${c.coatStroke}" stroke-width="1.5" stroke-linejoin="round"/>'
-      '<path d="M165 33L171 13L180 35Z" fill="${c.innerEar}"/>'
-      '<ellipse cx="184" cy="49" rx="3.2" ry="1.9" fill="${c.brow}"/>'
-      '<ellipse cx="184" cy="57" rx="4.2" ry="5.2" fill="${c.ink}"/><circle cx="185.7" cy="55" r="1.7" fill="#fff"/>'
-      '<ellipse cx="207" cy="60" rx="4.8" ry="3.6" fill="${c.ink}"/>'
-      '<ellipse cx="205.6" cy="58.4" rx="2" ry="1" fill="#fff" opacity="0.55"/>'
-      '<path d="M196 72Q201 77 207 72" stroke="${c.ink}" stroke-width="2" fill="none" stroke-linecap="round"/>'
-      '<ellipse cx="172" cy="68" rx="5.5" ry="3.4" fill="${c.blush}" opacity="0.7"/>',
-    );
-  }
-
-  /// Paha (tanpa garis, menyatu dengan badan). [far] = kaki sisi jauh, sedikit lebih gelap.
-  static String walkThigh(double x, {bool far = false, bool dark = false}) {
-    final col = _walkLegColors(far: far, dark: dark).$1;
-    final x0 = x - 12, x1 = x + 12;
-    return _walkWrap(
-      '<path d="M$x0 98C$x0 86 $x1 86 $x1 98C${x + 11} 108 ${x + 7} 113 ${x + 5} 120Q$x 128 ${x - 5} 120C${x - 7} 113 ${x - 11} 108 $x0 98Z" fill="$col"/>',
-    );
-  }
-
-  /// Betis + kaos kaki putih.
-  static String walkShin(double x, {bool far = false, bool dark = false}) {
-    final (col, stroke, sock, sockStroke) = _walkLegColors(far: far, dark: dark);
-    return _walkWrap(
-      '<path d="M${x - 5} 116L${x + 5} 116L${x + 6} 142Q${x + 8} 148 ${x + 3} 148L${x - 4} 148Q${x - 8} 148 ${x - 6} 142Z" fill="$col" stroke="$stroke" stroke-width="1.5" stroke-linejoin="round"/>'
-      '<path d="M${x - 6} 131L${x + 6} 131L${x + 6} 142Q${x + 8} 148 ${x + 3} 148L${x - 4} 148Q${x - 8} 148 ${x - 6} 142Z" fill="$sock" stroke="$sockStroke" stroke-width="1.5" stroke-linejoin="round"/>',
-    );
-  }
-
-  static (String, String, String, String) _walkLegColors({required bool far, required bool dark}) {
-    final c = dark ? _dark : _light;
-    if (!far) return (c.coat, c.coatStroke, c.cream, c.creamStroke);
-    return dark
-        ? ('#4A3B36', '#33271F', '#B89A74', c.creamStroke)
-        : ('#F0BC8C', '#E4A877', '#F6E2CE', c.creamStroke);
-  }
+  /// Setetes keringat (cemas).
+  static const String _sweat =
+      '<path d="M168 52C176 64 178 70 175 75C171 80 164 79 162 73C161 67 164 60 168 52Z" fill="#A9D8F5" stroke="#7FB9DE" stroke-width="2"/>';
 }

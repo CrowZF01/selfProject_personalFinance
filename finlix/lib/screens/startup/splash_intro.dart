@@ -24,7 +24,7 @@ class SplashIntro extends StatefulWidget {
 class _SplashIntroState extends State<SplashIntro>
     with SingleTickerProviderStateMixin {
   static const double _shibaW = 150;
-  static const double _shibaH = _shibaW * 150 / 160;
+  static const double _shibaH = _shibaW * 214 / 200;
   static const double _fadeStart = 0.8;
 
   late final AnimationController _c = AnimationController(
@@ -42,7 +42,7 @@ class _SplashIntroState extends State<SplashIntro>
           height: _shibaH,
           excludeFromSemantics: true,
         );
-    return [layer(p.tail), layer(p.torso), layer(p.head), layer(p.front)];
+    return [layer(p.tail), layer(p.torso), layer(p.head)];
   }();
 
   @override
@@ -86,7 +86,7 @@ class _SplashIntroState extends State<SplashIntro>
               ? 1.0
               : Curves.easeOutBack.transform((t / 0.38).clamp(0.0, 1.0));
           final fade = ((t - _fadeStart) / (1 - _fadeStart)).clamp(0.0, 1.0);
-          final tail = _reduced ? 0.0 : 0.36 * math.sin(t * 2 * math.pi * 5);
+          final tail = _reduced ? 0.0 : 0.20 * math.sin(t * 2 * math.pi * 5);
           final head = _reduced || t < 0.38
               ? 0.0
               : 0.12 * math.sin((t - 0.38) / 0.42 * math.pi).clamp(0.0, 1.0);
@@ -115,16 +115,15 @@ class _SplashIntroState extends State<SplashIntro>
                                 children: [
                                   Transform.rotate(
                                     angle: tail,
-                                    alignment: const Alignment(0.35, 0.6),
+                                    alignment: ShibaArt.tailPivot,
                                     child: _layers[0],
                                   ),
                                   _layers[1],
                                   Transform.rotate(
                                     angle: head,
-                                    alignment: const Alignment(0, 0.333),
+                                    alignment: ShibaArt.headPivot,
                                     child: _layers[2],
                                   ),
-                                  _layers[3],
                                 ],
                               ),
                             ),

@@ -162,7 +162,7 @@ class _ReactiveShibaState extends State<ReactiveShiba>
     super.dispose();
   }
 
-  /// Lapisan [ekor, badan, kepala, kaki] untuk pose badan penuh pada tema [dark].
+  /// Lapisan [ekor, badan, kepala] untuk pose badan penuh pada tema [dark].
   List<Widget> _layers(ShibaParts parts, ShibaPose pose, bool dark) {
     return _layerCache.putIfAbsent('${pose.name}-$dark-${widget.size}', () {
       final h = widget.size * ShibaArt.aspect(pose);
@@ -177,7 +177,6 @@ class _ReactiveShibaState extends State<ReactiveShiba>
         layer('tail', parts.tail),
         layer('torso', parts.torso),
         layer('head', parts.head),
-        layer('front', parts.front),
       ];
     });
   }
@@ -256,8 +255,8 @@ class _ReactiveShibaState extends State<ReactiveShiba>
                 : sleepy
                     ? 0.05 * math.sin(w)
                     : fastTail
-                        ? 0.42 * math.sin(w * 5)
-                        : 0.17 * math.sin(w);
+                        ? 0.22 * math.sin(w * 5)
+                        : 0.10 * math.sin(w);
 
             final Widget body;
             if (parts != null) {
@@ -270,16 +269,15 @@ class _ReactiveShibaState extends State<ReactiveShiba>
                   children: [
                     Transform.rotate(
                       angle: tailAngle,
-                      alignment: const Alignment(0.35, 0.6),
+                      alignment: ShibaArt.tailPivot,
                       child: layers[0],
                     ),
                     layers[1],
                     Transform.rotate(
                       angle: headAngle + tapWiggle * 0.6,
-                      alignment: const Alignment(0, 0.333),
+                      alignment: ShibaArt.headPivot,
                       child: layers[2],
                     ),
-                    layers[3],
                   ],
                 ),
               );

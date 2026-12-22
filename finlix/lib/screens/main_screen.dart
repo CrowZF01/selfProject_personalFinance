@@ -135,8 +135,8 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
               ),
               // Shiba berjalan melintas di atas bilah navigasi (dekorasi, tidak menerima ketukan).
               WalkingShiba(
-                size: 112,
-                bottomOffset: 70 + MediaQuery.viewPaddingOf(context).bottom,
+                size: 132,
+                bottomOffset: 68 + MediaQuery.viewPaddingOf(context).bottom,
               ),
             ],
           ),
