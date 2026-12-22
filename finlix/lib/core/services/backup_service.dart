@@ -9,6 +9,7 @@ import 'package:sqflite/sqflite.dart' show getDatabasesPath;
 
 import '../data/default_categories.dart';
 import '../database/db_helper.dart';
+import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../../models/transaction_model.dart';
@@ -200,10 +201,11 @@ class BackupService {
     await File(await _safetyPath()).writeAsBytes(bytes, flush: true);
   }
 
-  /// Memuat ulang preferensi global (mata uang, tema, notifikasi) setelah data diganti.
+  /// Memuat ulang preferensi global (mata uang, tema, bahasa, notifikasi) setelah data diganti.
   Future<void> _reloadAppState() async {
     await AppFormatters.init();
     await AppTheme.init();
+    await AppStrings.init();
     await NotificationService.instance.refreshUnreadCount();
   }
 

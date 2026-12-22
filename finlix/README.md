@@ -59,6 +59,14 @@ merespons setiap aksi, menghemat waktu), bukan sekadar banyak animasi.
 - [x] Rekap mingguan di kartu "Kata Shiba" Analitik: 7 hari terakhir vs 7 hari sebelumnya (`WeeklyRecap`).
 - [ ] Pengingat malam bila belum mencatat (butuh notifikasi sistem, roadmap Tahap 4).
 
+### 5. Sebelum masuk Home
+- [x] Ikon aplikasi shiba: Android (adaptif, plus ikon bertema Android 13+) dan web.
+- [x] Splash shiba terang/gelap mengikuti mode HP (`android/app/src/main/res`).
+- [x] Animasi pembuka 1,4 detik, ketuk untuk melewati (`lib/screens/startup/splash_intro.dart`).
+- [x] Perkenalan sekali saja untuk aplikasi kosong: bahasa, tema, pulihkan backup, nama, saldo awal, tanggal gajian
+      (`lib/screens/startup/onboarding_screen.dart`, aturan tampil di `lib/core/logic/first_run.dart`).
+      Mencoba ulang di Chrome: jalankan dengan port lain, mis. `--web-port=8090` (database kosong).
+
 ## Roadmap fungsional
 - Tahap 3: kategori kustom
 - Tahap 4: transaksi berulang + notifikasi sistem

@@ -1,11 +1,11 @@
 {
-    "name": "finlix",
-    "short_name": "finlix",
+    "name": "FinLix",
+    "short_name": "FinLix",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFE0CC",
+    "theme_color": "#FFE0CC",
+    "description": "Pencatat keuangan pribadi",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -12,7 +12,8 @@ import 'widgets/glass_card.dart';
 import 'widgets/paw_tap_layer.dart';
 import 'core/utils/haptics.dart';
 import 'core/theme/app_theme.dart';
-import 'screens/main_screen.dart';
+import 'core/logic/first_run.dart';
+import 'screens/startup/startup_gate.dart';
 
 import 'core/utils/formatters.dart';
 
@@ -47,11 +48,21 @@ void main() async {
         await DbHelper.instance.getSetting('paw_effect') != 'false';
   } catch (_) {}
 
-  runApp(const FinlixApp());
+  final showOnboarding = await FirstRun.shouldShow();
+  // Pertama kali dibuka: ikuti mode gelap HP (masih bisa diganti di perkenalan).
+  if (showOnboarding &&
+      await DbHelper.instance.getSetting('app_theme') == null &&
+      WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark) {
+    await AppTheme.setTheme('dark');
+  }
+
+  runApp(FinlixApp(showOnboarding: showOnboarding));
 }
 
 class FinlixApp extends StatelessWidget {
-  const FinlixApp({super.key});
+  const FinlixApp({super.key, this.showOnboarding = false});
+
+  final bool showOnboarding;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +90,7 @@ class FinlixApp extends StatelessWidget {
             // Jejak kaki shiba di setiap ketukan (di atas semua layar & dialog).
             builder: (context, child) =>
                 PawTapLayer(child: child ?? const SizedBox.shrink()),
-            home: const MainScreen(),
+            home: StartupGate(showOnboarding: showOnboarding),
           );
         },
       ),
