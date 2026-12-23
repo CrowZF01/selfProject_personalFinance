@@ -13,6 +13,10 @@ import '../../widgets/pastel_background.dart';
 import '../../widgets/sticker_icon.dart';
 import '../../widgets/reactive_shiba.dart';
 import '../../core/utils/haptics.dart';
+import '../../core/logic/recurrence.dart';
+import '../../models/recurring_model.dart';
+import '../../widgets/sub_page.dart' show PillChoice;
+import '../planning/categories_screen.dart' show showCategoryEditor;
 
 class AddTransactionScreen extends StatefulWidget {
   final TransactionModel? initialTransaction;
@@ -77,9 +81,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             : tx.amount.toStringAsFixed(2);
       }
 
-      final list = _isExpense
-          ? DefaultCategories.expenseCategories
-          : DefaultCategories.incomeCategories;
+      final list = DefaultCategories.forType(expense: _isExpense, include: tx.categoryId);
       final idx = list.indexWhere((c) => c.id == tx.categoryId);
       if (idx != -1) {
         _selectedCategoryIndex = idx;
@@ -183,9 +185,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   List<Map<String, dynamic>> get _categories {
-    final list = _isExpense
-        ? DefaultCategories.expenseCategories
-        : DefaultCategories.incomeCategories;
+    final list = DefaultCategories.forType(
+      expense: _isExpense,
+      include: widget.initialTransaction?.categoryId,
+    );
     return list
         .map((c) => {
               'id': c.id,
@@ -359,6 +362,72 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   bool _isSaving = false;
 
+  /// Frekuensi bila transaksi baru ini juga dijadikan transaksi berulang (null = sekali saja).
+  RecurringFrequency? _repeat;
+
+  Future<void> _addCategory() async {
+    final created = await showCategoryEditor(context, isExpense: _isExpense);
+    if (created == null || !mounted) return;
+    setState(() {
+      _isExpense = created.isExpense;
+      final idx = _categories.indexWhere((c) => c['id'] == created.id);
+      if (idx != -1) _selectedCategoryIndex = idx;
+      _note = created.name;
+    });
+  }
+
+  /// Menyimpan jadwal berulang yang mulai setelah tanggal transaksi ini.
+  Future<void> _saveRepeat(TransactionModel tx) async {
+    final repeat = _repeat;
+    if (repeat == null) return;
+    await DbHelper.instance.saveRecurring(
+      RecurringModel(
+        title: tx.title,
+        amount: tx.amount,
+        type: tx.type,
+        categoryId: tx.categoryId,
+        accountId: tx.accountId,
+        frequency: repeat,
+        nextDate: Recurrence.next(tx.date, repeat, tx.date.day),
+        anchorDay: tx.date.day,
+      ),
+    );
+  }
+
+  Widget _buildRepeatPicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppStrings.t('add.repeat'),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            PillChoice(
+              label: AppStrings.t('add.repeat_none'),
+              selected: _repeat == null,
+              onTap: () => setState(() => _repeat = null),
+            ),
+            for (final f in RecurringFrequency.values)
+              PillChoice(
+                label: AppStrings.t('rec.${f.name}'),
+                selected: _repeat == f,
+                onTap: () => setState(() => _repeat = f),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Future<void> _rememberChoices(String catId) async {
     Haptics.success();
     try {
@@ -390,7 +459,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (widget.initialTransaction != null) {
         final tx = TransactionModel(
           id: widget.initialTransaction!.id,
-          title: _note.isNotEmpty ? _note : (selectedCat['label'] as String? ?? 'Transaction'),
+          title: _note.isNotEmpty ? _note : (selectedCat['label'] as String? ?? ''),
           amount: parsedAmount,
           type: _isExpense ? TransactionType.expense : TransactionType.income,
           categoryId: catId,
@@ -413,7 +482,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         }
       } else {
         final tx = TransactionModel(
-          title: _note.isNotEmpty ? _note : (selectedCat['label'] as String? ?? 'Transaction'),
+          title: _note.isNotEmpty ? _note : (selectedCat['label'] as String? ?? ''),
           amount: parsedAmount,
           type: _isExpense ? TransactionType.expense : TransactionType.income,
           categoryId: catId,
@@ -423,6 +492,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         );
 
         await DbHelper.instance.insertTransaction(tx);
+        await _saveRepeat(tx);
         await _rememberChoices(catId);
 
         if (mounted) {
@@ -492,6 +562,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       ),
                       const SizedBox(height: 10),
                       _buildCategoryGrid(),
+                      if (widget.initialTransaction == null) ...[
+                        const SizedBox(height: 16),
+                        _buildRepeatPicker(),
+                      ],
                     ],
                   ),
                 ),
@@ -896,7 +970,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         return Wrap(
           spacing: gap,
           runSpacing: 10,
-          children: List.generate(cats.length, (index) {
+          children: List.generate(cats.length + 1, (index) {
+            if (index == cats.length) return _buildAddCategoryTile(cellW);
             final cat = cats[index];
             final selected = _selectedCategoryIndex == index;
             return GestureDetector(
@@ -956,6 +1031,46 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           }),
         );
       },
+    );
+  }
+
+  Widget _buildAddCategoryTile(double width) {
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: _addCategory,
+        child: SizedBox(
+          width: width,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9.6),
+            child: Column(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: AppColors.cardSurface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.borderStrong, width: 1.6),
+                  ),
+                  child: Icon(Icons.add_rounded, color: AppColors.accentOnSoft),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  AppStrings.t('add.new_category'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

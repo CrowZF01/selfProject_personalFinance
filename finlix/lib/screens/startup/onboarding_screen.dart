@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/logic/first_run.dart';
@@ -7,29 +6,13 @@ import '../../core/services/backup_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/amount_input.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/haptics.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/paw_tap_layer.dart' show drawPaw;
 import '../../widgets/reactive_shiba.dart';
-
-/// Memberi titik ribuan saat mengetik nominal rupiah (1500000 -> 1.500.000).
-class RupiahInputFormatter extends TextInputFormatter {
-  const RupiahInputFormatter();
-
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.isEmpty) return TextEditingValue.empty;
-    if (digits.length > 13) return oldValue;
-    final text = NumberFormat('#,##0', 'id_ID').format(int.parse(digits));
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
-}
 
 /// Perkenalan saat aplikasi pertama kali dibuka, empat langkah:
 /// sambutan (bahasa, tema, pulihkan backup), nama, saldo awal dompet, tanggal gajian.
@@ -75,12 +58,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _step = step);
   }
 
-  double? _parseBalance() {
-    final raw = AppFormatters.isIdr
-        ? _balance.text.replaceAll(RegExp(r'\D'), '')
-        : _balance.text.trim();
-    return double.tryParse(raw);
-  }
+  double? _parseBalance() => AmountInput.parse(_balance.text);
 
   void _error(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -343,7 +321,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _welcome() {
     return _page(
-      pose: ShibaPose.celebrate,
+      pose: ShibaPose.happy,
       title: 'onb.welcome_title',
       body: 'onb.welcome_body',
       children: [
@@ -433,12 +411,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const SizedBox(height: 14),
               TextField(
                 controller: _balance,
-                keyboardType: TextInputType.numberWithOptions(decimal: !AppFormatters.isIdr),
-                inputFormatters: [
-                  AppFormatters.isIdr
-                      ? const RupiahInputFormatter()
-                      : FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
+                keyboardType: AmountInput.keyboard,
+                inputFormatters: AmountInput.formatters,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _go(3),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -457,7 +431,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _salaryPage() {
     return _page(
-      pose: ShibaPose.celebrate,
+      pose: ShibaPose.sit,
       title: 'onb.salary_title',
       body: 'onb.salary_body',
       children: [

@@ -7,7 +7,14 @@ import 'package:intl/intl.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'core/database/db_helper.dart';
+import 'core/art/shiba_art.dart';
+import 'core/data/default_categories.dart';
 import 'core/l10n/app_strings.dart';
+import 'core/services/app_actions.dart';
+import 'core/services/app_lock.dart';
+import 'core/services/recurring_runner.dart';
+import 'core/services/reminder_service.dart';
+import 'screens/lock/lock_gate.dart';
 import 'widgets/glass_card.dart';
 import 'widgets/paw_tap_layer.dart';
 import 'core/utils/haptics.dart';
@@ -46,7 +53,15 @@ void main() async {
         await DbHelper.instance.getSetting('haptics_enabled') != 'false';
     PawTapLayer.enabled =
         await DbHelper.instance.getSetting('paw_effect') != 'false';
+    DefaultCategories.setCustom(await DbHelper.instance.getCustomCategories());
+    ShibaArt.accessory.value =
+        await DbHelper.instance.getSetting('shiba_accessory') ?? 'none';
   } catch (_) {}
+
+  await AppLock.instance.init();
+  await RecurringRunner.run();
+  await ReminderService.init();
+  await AppActions.init();
 
   final showOnboarding = await FirstRun.shouldShow();
   // Pertama kali dibuka: ikuti mode gelap HP (masih bisa diganti di perkenalan).
@@ -87,9 +102,9 @@ class FinlixApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            // Jejak kaki shiba di setiap ketukan (di atas semua layar & dialog).
+            // Layar kunci dan jejak kaki shiba berada di atas semua layar & dialog.
             builder: (context, child) =>
-                PawTapLayer(child: child ?? const SizedBox.shrink()),
+                PawTapLayer(child: LockGate(child: child ?? const SizedBox.shrink())),
             home: StartupGate(showOnboarding: showOnboarding),
           );
         },

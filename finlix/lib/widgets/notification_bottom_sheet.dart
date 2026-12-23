@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/notification_model.dart';
+import '../core/l10n/app_strings.dart';
 import '../core/services/notification_service.dart';
 import '../core/theme/app_colors.dart';
 
@@ -81,7 +82,7 @@ class _NotificationBottomSheetContentState
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Semua notifikasi telah ditandai dibaca'),
+          content: Text(AppStrings.pick('Semua ditandai dibaca', 'All marked as read')),
           duration: const Duration(seconds: 2),
           backgroundColor: AppColors.primary,
         ),
@@ -95,18 +96,18 @@ class _NotificationBottomSheetContentState
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Bersihkan Notifikasi?',
+        title: Text(
+          AppStrings.pick('Bersihkan notifikasi?', 'Clear notifications?'),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         content: Text(
-          'Semua daftar notifikasi dan wawasan saat ini akan dihapus dari riwayat.',
+          AppStrings.pick('Notifikasi yang ada sekarang akan dihapus.', 'The current notifications will be removed.'),
           style: TextStyle(fontSize: 14, color: AppColors.onSurfaceVariant),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Batal', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.onSurfaceVariant)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -115,7 +116,7 @@ class _NotificationBottomSheetContentState
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
+            child: Text(AppStrings.pick('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -171,7 +172,7 @@ class _NotificationBottomSheetContentState
                     child: Row(
                       children: [
                         Text(
-                          'Pusat Notifikasi',
+                          AppStrings.pick('Notifikasi', 'Notifications'),
                           style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
@@ -195,7 +196,7 @@ class _NotificationBottomSheetContentState
                               ),
                             ),
                             child: Text(
-                              '$_unreadCount Baru',
+                              AppStrings.pick('$_unreadCount baru', '$_unreadCount new'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -211,7 +212,7 @@ class _NotificationBottomSheetContentState
                   // Mark All Read Button
                   if (_unreadCount > 0)
                     IconButton(
-                      tooltip: 'Tandai Semua Dibaca',
+                      tooltip: AppStrings.pick('Tandai semua dibaca', 'Mark all as read'),
                       icon: Icon(
                         Icons.done_all_rounded,
                         size: 20,
@@ -223,7 +224,7 @@ class _NotificationBottomSheetContentState
                   // Clear All Button
                   if (_notifications.isNotEmpty)
                     IconButton(
-                      tooltip: 'Bersihkan Riwayat',
+                      tooltip: AppStrings.pick('Bersihkan', 'Clear all'),
                       icon: Icon(
                         Icons.delete_sweep_outlined,
                         size: 21,
@@ -234,7 +235,7 @@ class _NotificationBottomSheetContentState
 
                   // Close Button
                   IconButton(
-                    tooltip: 'Tutup',
+                    tooltip: AppStrings.pick('Tutup', 'Close'),
                     icon: Icon(
                       Icons.close_rounded,
                       size: 22,
@@ -282,7 +283,7 @@ class _NotificationBottomSheetContentState
                       ),
                       child: Center(
                         child: Text(
-                          cat,
+                          notificationTagLabel(cat),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
@@ -348,7 +349,7 @@ class _NotificationBottomSheetContentState
             ),
             const SizedBox(height: 16),
             Text(
-              'Semua Beres! 🎉',
+              AppStrings.pick('Semua beres! 🎉', 'All clear! 🎉'),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -358,8 +359,8 @@ class _NotificationBottomSheetContentState
             const SizedBox(height: 6),
             Text(
               _selectedCategory == 'Semua'
-                  ? 'Tidak ada peringatan atau pengingat aktif saat ini. Keuangan Anda aman dan terkendali.'
-                  : 'Tidak ada notifikasi dalam kategori "$_selectedCategory".',
+                  ? AppStrings.pick('Tidak ada yang perlu diperhatikan sekarang.', 'Nothing needs your attention right now.')
+                  : AppStrings.pick('Tidak ada notifikasi di "${notificationTagLabel(_selectedCategory)}".', 'Nothing in "${notificationTagLabel(_selectedCategory)}".'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -445,7 +446,7 @@ class _NotificationBottomSheetContentState
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      item.categoryTag.toUpperCase(),
+                      notificationTagLabel(item.categoryTag).toUpperCase(),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -459,7 +460,7 @@ class _NotificationBottomSheetContentState
 
                   // Relative Time
                   Text(
-                    'Hari ini',
+                    AppStrings.pick('Hari ini', 'Today'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,

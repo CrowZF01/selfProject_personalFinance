@@ -13,7 +13,10 @@ import '../../widgets/pastel_background.dart';
 import '../../widgets/shiba_mascot.dart';
 import '../../widgets/reactive_shiba.dart';
 import '../../widgets/sticker_icon.dart';
+import '../../core/logic/period_recap.dart';
 import '../../core/logic/shiba_mood.dart';
+import '../../widgets/spending_calendar.dart';
+import 'period_recap_screen.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
 
@@ -45,7 +48,7 @@ Color _catColor(String id) {
     case 'cat_gift':
       return const Color(0xFFD985C2);
     default:
-      return const Color(0xFFC98445);
+      return DefaultCategories.byId(id)?.color ?? const Color(0xFFC98445);
   }
 }
 
@@ -169,7 +172,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Batas Anggaran Bulanan',
+                        AppStrings.pick('Budget Bulanan', 'Monthly budget'),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -187,7 +190,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Tetapkan target maksimal belanja bulanan untuk menjaga stabilitas dompet FinLix Anda.',
+                    AppStrings.pick('Tentukan batas belanja tiap bulan.', 'Set how much you want to spend at most each month.'),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textMuted,
@@ -251,7 +254,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                               ),
                             )
                           : Icon(Icons.attach_money_rounded, color: AppColors.primary),
-                      labelText: 'Nominal Batas Anggaran',
+                      labelText: AppStrings.pick('Nominal budget', 'Budget amount'),
                       filled: true,
                       fillColor: AppColors.cardSurface,
                       border: OutlineInputBorder(
@@ -285,15 +288,15 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                           if (mounted) {
                             messenger.showSnackBar(
                               SnackBar(
-                                content: Text('Batas budget bulanan berhasil diubah ke ${AppFormatters.formatCurrency(parsed)}!'),
+                                content: Text(AppStrings.pick('Budget bulanan diubah ke ${AppFormatters.formatCurrency(parsed)}', 'Monthly budget changed to ${AppFormatters.formatCurrency(parsed)}')),
                                 backgroundColor: AppColors.primary,
                               ),
                             );
                           }
                         }
                       },
-                      child: const Text(
-                        'Simpan Anggaran',
+                      child: Text(
+                        AppStrings.pick('Simpan Budget', 'Save budget'),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -446,6 +449,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                           sortedCategories: sortedCategoryEntries,
                           expenseTransactions: expenseTransactions,
                         ),
+                        const SizedBox(height: 14),
+                        SpendingCalendar(
+                          period: period,
+                          daily: PeriodRecap.expensesByDay(_allTransactions, period),
+                        ),
+                        const SizedBox(height: 14),
+                        _buildRecapButton(period),
                         const SizedBox(height: 18),
 
                         // Category Breakdown Header
@@ -522,6 +532,57 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
               ),
             ),
+      ),
+    );
+  }
+
+  /// Pintu ke rekap periode ini.
+  Widget _buildRecapButton(BudgetPeriod period) {
+    return GlassCard(
+      blur: false,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+      onTap: () {
+        final previous = BudgetPeriod.forMonth(
+          selectedMonth.year,
+          selectedMonth.month - 1,
+          _salaryDay,
+        );
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PeriodRecapScreen(
+              recap: PeriodRecap.compute(_allTransactions, period, previous),
+              period: period,
+            ),
+          ),
+        );
+      },
+      child: Row(
+        children: [
+          const ReactiveShiba(pose: ShibaPose.celebrate, size: 58),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppStrings.t('recap.title'),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                Text(
+                  AppStrings.t('recap.open'),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+        ],
       ),
     );
   }
@@ -987,7 +1048,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   Text(
                     maxVal > 0
                         ? '${AppStrings.t('analytics.peak')}: ${AppStrings.t('analytics.week')} ${peakWeekIndex + 1} (${AppFormatters.formatCurrency(maxVal)})'
-                        : 'No expenses yet',
+                        : AppStrings.pick('Belum ada pengeluaran', 'No spending yet'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -998,7 +1059,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               ),
             ),
             Text(
-              'Weekly Avg: ${AppFormatters.formatCurrency(weeklyAvg)}',
+              AppStrings.pick('Rata-rata mingguan: ${AppFormatters.formatCurrency(weeklyAvg)}', 'Weekly avg: ${AppFormatters.formatCurrency(weeklyAvg)}'),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -1129,18 +1190,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             final months = [
-              {'name': 'Jan', 'val': 1},
-              {'name': 'Feb', 'val': 2},
-              {'name': 'Mar', 'val': 3},
-              {'name': 'Apr', 'val': 4},
-              {'name': 'May', 'val': 5},
-              {'name': 'Jun', 'val': 6},
-              {'name': 'Jul', 'val': 7},
-              {'name': 'Aug', 'val': 8},
-              {'name': 'Sep', 'val': 9},
-              {'name': 'Oct', 'val': 10},
-              {'name': 'Nov', 'val': 11},
-              {'name': 'Dec', 'val': 12},
+              for (var i = 1; i <= 12; i++)
+                {'name': DateFormat('MMM').format(DateTime(2024, i)), 'val': i},
             ];
 
             final currentNow = _currentAnchor();
@@ -1170,7 +1221,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Pilih Bulan Analitik',
+                        AppStrings.pick('Pilih Bulan', 'Choose a month'),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -1195,8 +1246,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                           Navigator.pop(bottomSheetContext);
                         },
                         icon: const Icon(Icons.today_rounded, size: 16),
-                        label: const Text(
-                          'Bulan Ini',
+                        label: Text(
+                          AppStrings.pick('Bulan Ini', 'This month'),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -1360,8 +1411,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
         ? AppColors.expense
         : (isNearLimit ? const Color(0xFFB45309) : AppColors.primary);
     final String statusLabel = isOverBudget
-        ? 'Over Budget'
-        : (isNearLimit ? 'Mendekati Batas (80%+)' : 'On Track');
+        ? AppStrings.pick('Lewat budget', 'Over budget')
+        : (isNearLimit ? AppStrings.pick('Mendekati batas', 'Close to the limit') : AppStrings.pick('Aman', 'On track'));
     final IconData statusIcon = isOverBudget
         ? Icons.warning_amber_rounded
         : (isNearLimit ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded);
@@ -1513,7 +1564,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${budgetPercent.toStringAsFixed(1)}% anggaran terpakai',
+                AppStrings.pick('${budgetPercent.toStringAsFixed(1)}% budget terpakai', '${budgetPercent.toStringAsFixed(1)}% of budget used'),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
@@ -1522,8 +1573,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               ),
               Text(
                 remainingBudget >= 0
-                    ? '+${AppFormatters.formatCurrency(remainingBudget)} sisa budget'
-                    : '-${AppFormatters.formatCurrency(remainingBudget.abs())} over budget',
+                    ? AppStrings.pick('Sisa ${AppFormatters.formatCurrency(remainingBudget)}', '${AppFormatters.formatCurrency(remainingBudget)} left')
+                    : AppStrings.pick('Lewat ${AppFormatters.formatCurrency(remainingBudget.abs())}', '${AppFormatters.formatCurrency(remainingBudget.abs())} over budget'),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,

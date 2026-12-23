@@ -2,4 +2,13 @@
 <resources>
     <!-- Warna layar pembuka. Samakan dengan `SplashIntro` di lib/screens/startup/splash_intro.dart. -->
     <color name="splash_background">#FFE0CC</color>
+    <!-- Widget layar utama, disamakan dengan AppColors. -->
+    <color name="widget_bg_start">#FFF3E4</color>
+    <color name="widget_bg_end">#FFDCC8</color>
+    <color name="widget_border">#FFFFFF</color>
+    <color name="widget_text">#3B2D28</color>
+    <color name="widget_muted">#7A6A60</color>
+    <color name="widget_bad">#B33F55</color>
+    <color name="widget_accent">#FFC48F</color>
+    <color name="widget_on_accent">#8A4B1F</color>
 </resources>

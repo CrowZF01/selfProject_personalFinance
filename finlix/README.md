@@ -10,7 +10,22 @@ flutter pub get
 flutter run -d chrome --web-port=8080   # web
 flutter run                             # HP Android yang tersambung
 flutter analyze && flutter test
+flutter build apk --release             # APK untuk dipasang di HP
 ```
+
+Hasil APK: `build/app/outputs/flutter-apk/app-release.apk`. Pasang menimpa versi lama, data tetap ada.
+
+### Kunci release (sekali saja)
+
+Tanpa kunci sendiri, APK ditandatangani dengan kunci debug laptop ini. Kalau laptop diganti atau kunci
+debug hilang, aplikasi di HP tidak bisa diperbarui tanpa dihapus dulu. Untuk membuat kunci sendiri:
+
+```
+powershell -ExecutionPolicy Bypass -File android\buat-kunci-rilis.ps1
+```
+
+Tanda tangannya berubah, jadi sekali itu saja: backup dari Profil, hapus aplikasi lama, pasang APK baru,
+lalu pulihkan backup. Simpan salinan `android/app/finlix-release.jks` dan `android/key.properties`.
 
 ## Rencana: aplikasi yang terasa "hidup"
 
@@ -46,6 +61,8 @@ merespons setiap aksi, menghemat waktu), bukan sekadar banyak animasi.
       pose cemas lebih sering menggeleng; pose ngantuk hanya bernapas + huruf "z" melayang.
 - [x] **Ekor bergoyang** (pelan saat tenang, cepat saat senang) dan **kepala menggeleng sendiri**: pose badan penuh
       dipecah jadi lapisan ekor/badan/kepala/kaki (`ShibaArt.parts`), dipakai `ReactiveShiba`.
+- [x] Pose senang (menyapa dan merayakan): duduk, kepala miring, lidah sedikit keluar, ekor goyang cepat.
+      Kaki depan tidak pernah terangkat seperti tangan manusia (keputusan 23 Des 2026).
 - [x] Ketuk 5x cepat: melompat tiga kali (tanpa berputar) + konfeti (`lib/widgets/confetti_burst.dart`).
 - [x] **Model shiba kedua** di semua layar, stiker, splash, dan ikon aplikasi ("Intip koin"): `ShibaArt`, palet `ShibaCoat`.
 - [x] **Shiba berjalan dari samping** melintasi layar di atas bilah navigasi tiap 20-42 detik, pertama kali ±8 detik
@@ -59,7 +76,8 @@ merespons setiap aksi, menghemat waktu), bukan sekadar banyak animasi.
 
 ### 4. Insight yang berbicara seperti manusia
 - [x] Rekap mingguan di kartu "Kata Shiba" Analitik: 7 hari terakhir vs 7 hari sebelumnya (`WeeklyRecap`).
-- [ ] Pengingat malam bila belum mencatat (butuh notifikasi sistem, roadmap Tahap 4).
+- [x] Pengingat malam bila belum mencatat (notifikasi HP, Profil > Notifikasi HP).
+- [x] Rekap periode bergaya cerita, bisa disimpan sebagai gambar (Analitik > Rekap periode).
 
 ### 5. Sebelum masuk Home
 - [x] Ikon aplikasi shiba: Android (adaptif, plus ikon bertema Android 13+) dan web.
@@ -69,9 +87,23 @@ merespons setiap aksi, menghemat waktu), bukan sekadar banyak animasi.
       (`lib/screens/startup/onboarding_screen.dart`, aturan tampil di `lib/core/logic/first_run.dart`).
       Mencoba ulang di Chrome: jalankan dengan port lain, mis. `--web-port=8090` (database kosong).
 
-## Roadmap fungsional
-- Tahap 3: kategori kustom
-- Tahap 4: transaksi berulang + notifikasi sistem
-- Tahap 5: PIN / biometrik sungguhan
-- Tahap 6: backup ke cloud
-- Android: uji di HP sungguhan, keystore, build rilis, backup → install ulang → restore
+### 6. Berguna tanpa membuka aplikasi, dan alasan untuk kembali (versi 1.1.0)
+- [x] Kartu **Aman dipakai hari ini** di Home: sisa budget dikurangi tagihan berulang, dibagi hari tersisa
+      (`DailyAllowance`).
+- [x] **Widget layar utama Android** dengan angka yang sama + tombol catat cepat (`FinlixWidget.kt`).
+      Angkanya dihitung ulang di HP saat hari berganti.
+- [x] **Kalender pengeluaran** di Analitik: makin pekat makin boros, ketuk tanggal untuk jumlahnya.
+- [x] **Aksesori shiba** dari streak terpanjang: pita 3 hari, kacamata 7, bunga 14, baret 21, topi pesta 30, mahkota 60.
+
+## Fitur versi 1.1.0
+- Kategori sendiri (12 ikon baru + ikon bawaan) dan batas budget per kategori.
+- Transaksi berulang: dicatat otomatis saat aplikasi dibuka, termasuk yang terlewat.
+- Kunci aplikasi: PIN 6 angka (tersimpan teracak, PBKDF2) dan sidik jari, terkunci lagi setelah 30 detik ditinggal.
+  Yang dikunci adalah tampilannya; file database tidak dienkripsi.
+- Notifikasi HP: mencatat, gajian, tagihan besok, budget, backup. Mati sampai dinyalakan di Profil.
+- Isi pot bisa memilih dompet sumber.
+
+## Yang belum
+- Tahap 6: backup otomatis ke cloud
+- Nominal terbang dari Catat ke Home, kartu masuk bertahap di semua layar
+- Memecah layar besar (Home, Analitik, Pot, Profil) jadi bagian kecil; tes migrasi database dan backup penuh

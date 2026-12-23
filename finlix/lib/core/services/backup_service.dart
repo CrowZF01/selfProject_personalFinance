@@ -206,6 +206,7 @@ class BackupService {
     await AppFormatters.init();
     await AppTheme.init();
     await AppStrings.init();
+    DefaultCategories.setCustom(await DbHelper.instance.getCustomCategories());
     await NotificationService.instance.refreshUnreadCount();
   }
 
@@ -223,7 +224,7 @@ class BackupService {
     final buffer = StringBuffer('﻿');
     buffer.write('Tanggal;Jam;Tipe;Dompet;Kategori;Judul;Catatan;Nominal\r\n');
     for (final tx in transactions) {
-      final cat = DefaultCategories.byId(tx.categoryId)?.name ?? tx.categoryId;
+      final cat = AppStrings.category(tx.categoryId);
       final amount = AppFormatters.isIdr
           ? tx.amount.round().toString()
           : tx.amount.toStringAsFixed(2);

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../models/notification_model.dart';
 import '../../models/transaction_model.dart';
-import '../data/default_categories.dart';
 import '../database/db_helper.dart';
+import '../l10n/app_strings.dart';
 import '../theme/app_colors.dart';
 import '../utils/budget_period.dart';
 import '../utils/formatters.dart';
+import 'app_sync.dart';
 
 class NotificationService {
   static final NotificationService instance = NotificationService._init();
@@ -72,13 +73,13 @@ class NotificationService {
           final id = 'budget_over_$periodKey';
           items.add(NotificationItem(
             id: id,
-            title: 'Anggaran Terlampaui! 🚨',
+            title: AppStrings.pick('Budget terlampaui 🚨', 'Over budget 🚨'),
             message:
-                'Pengeluaran bulan ini (${AppFormatters.formatCurrency(totalMonthExpenses)}) telah melebihi batas anggaran (${AppFormatters.formatCurrency(monthlyBudget)}).',
+                AppStrings.pick('Pengeluaran periode ini ${AppFormatters.formatCurrency(totalMonthExpenses)}, melebihi budget ${AppFormatters.formatCurrency(monthlyBudget)}.', 'You have spent ${AppFormatters.formatCurrency(totalMonthExpenses)} of a ${AppFormatters.formatCurrency(monthlyBudget)} budget.'),
             type: NotificationType.budgetAlert,
             timestamp: now,
             actionTab: 1, // Analytics
-            actionLabel: 'Cek Analitik',
+            actionLabel: AppStrings.pick('Lihat Analitik', 'See analytics'),
             icon: Icons.warning_rounded,
             iconColor: AppColors.expense,
             backgroundColor: const Color(0xFFFFECE5),
@@ -89,13 +90,13 @@ class NotificationService {
           final sisa = monthlyBudget - totalMonthExpenses;
           items.add(NotificationItem(
             id: id,
-            title: 'Mendekati Batas Anggaran (80%+)',
+            title: AppStrings.pick('Mendekati batas budget', 'Close to your budget'),
             message:
-                'Pengeluaran sudah ${(ratio * 100).toStringAsFixed(0)}% dari limit. Sisa anggaran aman Anda: ${AppFormatters.formatCurrency(sisa)}.',
+                AppStrings.pick('Sudah terpakai ${(ratio * 100).toStringAsFixed(0)}%. Sisa ${AppFormatters.formatCurrency(sisa)}.', 'You have used ${(ratio * 100).toStringAsFixed(0)}%. ${AppFormatters.formatCurrency(sisa)} is left.'),
             type: NotificationType.budgetAlert,
             timestamp: now,
             actionTab: 1, // Analytics
-            actionLabel: 'Cek Anggaran',
+            actionLabel: AppStrings.pick('Lihat Analitik', 'See analytics'),
             icon: Icons.report_problem_outlined,
             iconColor: const Color(0xFFD97706), // Amber
             backgroundColor: const Color(0xFFFFF4E5),
@@ -119,13 +120,13 @@ class NotificationService {
           final id = 'pot_done_$goalId';
           items.add(NotificationItem(
             id: id,
-            title: 'Target Tabungan Tercapai! 🎉',
+            title: AppStrings.pick('Target pot tercapai! 🎉', 'Pot goal reached! 🎉'),
             message:
-                'Hebat! Target "$title" sebesar ${AppFormatters.formatCurrency(target)} sudah berhasil terkumpul 100%!',
+                AppStrings.pick('"$title" sudah mencapai target ${AppFormatters.formatCurrency(target)}.', '"$title" has reached its ${AppFormatters.formatCurrency(target)} target.'),
             type: NotificationType.potMilestone,
             timestamp: now,
             actionTab: 2, // Pots
-            actionLabel: 'Buka Pots',
+            actionLabel: AppStrings.pick('Buka Pot', 'Open pots'),
             icon: Icons.celebration_rounded,
             iconColor: AppColors.primary,
             backgroundColor: const Color(0xFFD4EFE1),
@@ -135,13 +136,13 @@ class NotificationService {
           final id = 'pot_half_$goalId';
           items.add(NotificationItem(
             id: id,
-            title: 'Milestone 50%+ Tabungan 🎯',
+            title: AppStrings.pick('Sudah lewat separuh 🎯', 'Past the halfway mark 🎯'),
             message:
-                'Target "$title" sudah terkumpul ${progress.toStringAsFixed(0)}% (${AppFormatters.formatCurrency(current)}). Selangkah lagi menuju impianmu!',
+                AppStrings.pick('"$title" sudah ${progress.toStringAsFixed(0)}% (${AppFormatters.formatCurrency(current)}).', '"$title" is at ${progress.toStringAsFixed(0)}% (${AppFormatters.formatCurrency(current)}).'),
             type: NotificationType.potMilestone,
             timestamp: now,
             actionTab: 2, // Pots
-            actionLabel: 'Top-up Lagi',
+            actionLabel: AppStrings.pick('Top-up', 'Top up'),
             icon: Icons.flag_rounded,
             iconColor: AppColors.primary,
             backgroundColor: const Color(0xFFD4EFE1),
@@ -160,13 +161,13 @@ class NotificationService {
         final id = 'payday_today_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
-          title: 'Hari Gajian Tiba! 💰',
+          title: AppStrings.pick('Hari gajian! 💰', 'Payday! 💰'),
           message:
-              'Hari ini adalah tanggal gajianmu. Waktu terbaik untuk mengalokasikan tabungan impian dan merencanakan anggaran bulanan.',
+              AppStrings.pick('Waktu yang pas untuk mengisi pot sebelum belanja.', 'Good time to fill your pots before spending.'),
           type: NotificationType.paydayReminder,
           timestamp: now,
           actionTab: 2, // Pots
-          actionLabel: 'Alokasi Tabungan',
+          actionLabel: AppStrings.pick('Isi Pot', 'Fill pots'),
           icon: Icons.account_balance_wallet_rounded,
           iconColor: AppColors.primary,
           backgroundColor: const Color(0xFFD4EFE1),
@@ -177,13 +178,13 @@ class NotificationService {
         final id = 'payday_eve_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
-          title: 'Besok Hari Gajian! 🗓️',
+          title: AppStrings.pick('Besok gajian 🗓️', 'Payday is tomorrow 🗓️'),
           message:
-              'Besok adalah tanggal gajianmu. Siapkan catatan keuanganmu agar cashflow tetap sehat dan terkontrol.',
+              AppStrings.pick('Periode budget baru dimulai besok.', 'Your new budget period starts tomorrow.'),
           type: NotificationType.paydayReminder,
           timestamp: now,
           actionTab: 0, // Home
-          actionLabel: 'Cek Ringkasan',
+          actionLabel: AppStrings.pick('Buka Home', 'Open Home'),
           icon: Icons.event_available_rounded,
           iconColor: const Color(0xFF59579A),
           backgroundColor: const Color(0xFFE4E0FF),
@@ -204,13 +205,13 @@ class NotificationService {
         final id = 'daily_log_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
-          title: 'Belum Ada Catatan Hari Ini ✍️',
+          title: AppStrings.pick('Belum ada catatan hari ini ✍️', 'Nothing logged today ✍️'),
           message:
-              'Kamu belum mencatat transaksi hari ini. Luangkan 30 detik untuk mencatat pengeluaran atau pemasukanmu.',
+              AppStrings.pick('Luangkan beberapa detik untuk mencatat pengeluaranmu.', 'Take a few seconds to log what you spent.'),
           type: NotificationType.dailyReminder,
           timestamp: now,
           actionTab: 0, // Home
-          actionLabel: 'Catat Sekarang',
+          actionLabel: AppStrings.pick('Buka Home', 'Open Home'),
           icon: Icons.edit_calendar_rounded,
           iconColor: const Color(0xFF59579A),
           backgroundColor: const Color(0xFFE4E0FF),
@@ -242,20 +243,19 @@ class NotificationService {
             }
           }
 
-          final catModel = DefaultCategories.byId(topCategoryId);
-          final catName = catModel?.name ?? 'Pengeluaran';
+          final catName = AppStrings.category(topCategoryId);
           final percent = (topAmount / totalMonthExpenses * 100).toStringAsFixed(0);
 
           final id = 'top_cat_$periodKey';
           items.add(NotificationItem(
             id: id,
-            title: 'Wawasan Pengeluaran Terbesar 💡',
+            title: AppStrings.pick('Pengeluaran terbesar 💡', 'Where most of it goes 💡'),
             message:
-                'Kategori "$catName" menyumbang $percent% (${AppFormatters.formatCurrency(topAmount)}) dari total pengeluaran bulan ini.',
+                AppStrings.pick('$catName memakan $percent% (${AppFormatters.formatCurrency(topAmount)}) dari pengeluaran periode ini.', '$catName makes up $percent% (${AppFormatters.formatCurrency(topAmount)}) of this period.'),
             type: NotificationType.smartInsight,
             timestamp: now,
             actionTab: 1, // Analytics
-            actionLabel: 'Lihat Analisis',
+            actionLabel: AppStrings.pick('Lihat Analitik', 'See analytics'),
             icon: Icons.lightbulb_outline_rounded,
             iconColor: const Color(0xFFD97706),
             backgroundColor: const Color(0xFFFFF4E5),
@@ -274,14 +274,14 @@ class NotificationService {
         final id = 'backup_reminder_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
-          title: 'Saatnya Backup Data 💾',
+          title: AppStrings.pick('Saatnya backup 💾', 'Time for a backup 💾'),
           message: daysSinceBackup == null
-              ? 'Kamu belum pernah menyimpan backup. Simpan file backup agar catatan keuangan tetap aman bila HP rusak atau hilang.'
-              : 'Backup terakhir $daysSinceBackup hari lalu. Simpan backup baru agar catatan terbaru ikut aman.',
+              ? AppStrings.pick('Kamu belum pernah menyimpan backup. Simpan satu supaya aman bila HP rusak atau hilang.', 'You have never saved a backup. Save one in case the phone breaks or gets lost.')
+              : AppStrings.pick('Backup terakhir $daysSinceBackup hari lalu.', 'Your last backup was $daysSinceBackup days ago.'),
           type: NotificationType.dailyReminder,
           timestamp: now,
           actionTab: 3, // Profile
-          actionLabel: 'Buka Profil',
+          actionLabel: AppStrings.pick('Buka Profil', 'Open profile'),
           icon: Icons.save_alt_rounded,
           iconColor: const Color(0xFF59579A),
           backgroundColor: const Color(0xFFE4E0FF),
@@ -378,6 +378,7 @@ class NotificationService {
   /// Quick check & refresh unread count without full fetch
   Future<int> refreshUnreadCount() async {
     final list = await getNotifications();
+    AppSync.run();
     return list.where((n) => !n.isRead).length;
   }
 }

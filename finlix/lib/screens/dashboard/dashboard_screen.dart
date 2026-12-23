@@ -21,7 +21,12 @@ import '../../core/services/notification_service.dart';
 import '../transactions/add_transaction_screen.dart';
 import '../wallets/wallets_screen.dart';
 import '../../models/account_model.dart';
+import '../../core/logic/daily_allowance.dart';
+import '../../core/logic/recurrence.dart';
 import '../../core/logic/shiba_mood.dart';
+import '../../models/recurring_model.dart';
+import '../../widgets/safe_to_spend_card.dart';
+import '../planning/budget_screen.dart';
 import '../../widgets/reactive_shiba.dart';
 import '../../core/utils/haptics.dart';
 
@@ -48,6 +53,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   Map<int, String> _accountNames = {};
   List<AccountModel> _accounts = [];
   double _budget = 0;
+  List<RecurringModel> _recurring = [];
 
   /// Teks gelembung sementara setelah shiba diketuk (null = teks mood biasa).
   String? _tapBubble;
@@ -111,6 +117,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       final balances = await DbHelper.instance.getAccountBalances();
       final accounts = await DbHelper.instance.getAccounts();
       final budget = await DbHelper.instance.getMonthlyBudget();
+      final recurring = await DbHelper.instance.getRecurring();
       NotificationService.instance.refreshUnreadCount();
       if (mounted) {
         setState(() {
@@ -121,6 +128,7 @@ class DashboardScreenState extends State<DashboardScreen> {
           _accounts = accounts;
           _accountBalances = balances;
           _budget = budget;
+          _recurring = recurring;
           if (!_periodInitialized || salary != _salaryDay) {
             _salaryDay = salary;
             _periodInitialized = true;
@@ -355,7 +363,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       if (!daySpecific && _salaryDay != 1) ...[
                         const SizedBox(height: 8),
                         Text(
-                          'Periode: ${period.label()}',
+                          AppStrings.t('home.period', args: {'period': period.label()}),
                           style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
                         ),
                       ],
@@ -363,9 +371,11 @@ class DashboardScreenState extends State<DashboardScreen> {
                         const SizedBox(height: 10),
                         _buildFilterActiveBanner(),
                       ],
+                      const SizedBox(height: 14),
+                      FadeInSlide(index: 1, child: _buildSafeToSpend()),
                       if (_accounts.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        FadeInSlide(index: 1, child: _buildWalletStrip()),
+                        const SizedBox(height: 12),
+                        FadeInSlide(index: 2, child: _buildWalletStrip()),
                       ],
                       const SizedBox(height: 16),
 
@@ -389,7 +399,7 @@ class DashboardScreenState extends State<DashboardScreen> {
 
                           return FadeInSlide(
                             key: ValueKey(entry.key),
-                            index: 2 + sectionCounter++,
+                            index: 3 + sectionCounter++,
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 16.0),
                               child: _buildDateSection(
@@ -410,6 +420,28 @@ class DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
     ),
+    );
+  }
+
+  /// "Aman dipakai hari ini" (selalu untuk hari ini, tidak ikut filter tanggal).
+  Widget _buildSafeToSpend() {
+    final now = DateTime.now();
+    final end = BudgetPeriod.current(now, _salaryDay).end;
+    return SafeToSpendCard(
+      data: DailyAllowance.compute(
+        transactions: _transactions,
+        budget: _budget,
+        salaryDay: _salaryDay,
+        now: now,
+        reserved: Recurrence.reservedExpenses(_recurring, now, end),
+      ),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const BudgetScreen()),
+        );
+        if (mounted) loadData();
+      },
     );
   }
 
@@ -443,7 +475,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                'Filter: $dateStr',
+                AppStrings.t('home.filter_date', args: {'date': dateStr}),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -817,7 +849,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  '$resultCount transaksi',
+                  AppStrings.t('analytics.n_tx', args: {'n': '$resultCount'}),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -983,11 +1015,12 @@ class DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                     ),
-                    ...DefaultCategories.expenseCategories.map((cat) {
+                    ...DefaultCategories.forType(expense: true, include: _selectedCategoryId).map((cat) {
                       return _buildCategoryOptionTile(
                         ctx: ctx,
                         title: _categoryLabel(cat),
                         icon: cat.icon,
+                        categoryId: cat.id,
                         color: cat.color,
                         isSelected: _selectedCategoryId == cat.id,
                         onTap: () {
@@ -1011,11 +1044,12 @@ class DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                     ),
-                    ...DefaultCategories.incomeCategories.map((cat) {
+                    ...DefaultCategories.forType(expense: false, include: _selectedCategoryId).map((cat) {
                       return _buildCategoryOptionTile(
                         ctx: ctx,
                         title: _categoryLabel(cat),
                         icon: cat.icon,
+                        categoryId: cat.id,
                         color: cat.color,
                         isSelected: _selectedCategoryId == cat.id,
                         onTap: () {
@@ -1038,6 +1072,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     required BuildContext ctx,
     required String title,
     required IconData icon,
+    String? categoryId,
     required Color color,
     required bool isSelected,
     required VoidCallback onTap,
@@ -1068,7 +1103,9 @@ class DashboardScreenState extends State<DashboardScreen> {
                     color: color.withValues(alpha: 0.16),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, size: 18, color: color),
+                  child: categoryId != null
+                      ? StickerIcon.category(categoryId, size: 34)
+                      : Icon(icon, size: 18, color: color),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1114,18 +1151,8 @@ class DashboardScreenState extends State<DashboardScreen> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             final months = [
-              {'name': 'Jan', 'val': 1},
-              {'name': 'Feb', 'val': 2},
-              {'name': 'Mar', 'val': 3},
-              {'name': 'Apr', 'val': 4},
-              {'name': 'May', 'val': 5},
-              {'name': 'Jun', 'val': 6},
-              {'name': 'Jul', 'val': 7},
-              {'name': 'Aug', 'val': 8},
-              {'name': 'Sep', 'val': 9},
-              {'name': 'Oct', 'val': 10},
-              {'name': 'Nov', 'val': 11},
-              {'name': 'Dec', 'val': 12},
+              for (var i = 1; i <= 12; i++)
+                {'name': DateFormat('MMM').format(DateTime(2024, i)), 'val': i},
             ];
 
             final currentNow = _currentAnchor();
@@ -1350,8 +1377,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                       }
                     },
                     icon: Icon(Icons.event_note_rounded, size: 18, color: AppColors.primary),
-                    label: const Text(
-                      'Pilih Tanggal Tertentu (Spesifik Hari)',
+                    label: Text(
+                      AppStrings.pick('Pilih tanggal tertentu', 'Pick a specific day'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

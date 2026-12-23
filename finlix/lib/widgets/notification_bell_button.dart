@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/l10n/app_strings.dart';
 import '../core/services/notification_service.dart';
 import '../core/theme/app_colors.dart';
 import 'notification_bottom_sheet.dart';
@@ -14,7 +15,7 @@ class NotificationBellButton extends StatelessWidget {
       valueListenable: NotificationService.instance.unreadCountNotifier,
       builder: (context, unreadCount, _) {
         return Tooltip(
-          message: 'Pusat Notifikasi',
+          message: AppStrings.pick('Notifikasi', 'Notifications'),
           child: Material(
             color: Colors.transparent,
             child: InkWell(

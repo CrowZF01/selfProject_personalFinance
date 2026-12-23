@@ -12,7 +12,12 @@ import 'package:finlix/widgets/walking_shiba.dart';
 void main() {
   group('Seni shiba berlapis', () {
     test('pose badan penuh terpecah jadi tiga lapisan SVG', () {
-      for (final pose in [ShibaPose.sit, ShibaPose.sleepy, ShibaPose.celebrate]) {
+      for (final pose in [
+        ShibaPose.sit,
+        ShibaPose.sleepy,
+        ShibaPose.happy,
+        ShibaPose.celebrate,
+      ]) {
         for (final dark in [false, true]) {
           final parts = ShibaArt.parts(pose, dark: dark);
           expect(parts, isNotNull, reason: '$pose');
@@ -22,6 +27,16 @@ void main() {
           }
         }
       }
+    });
+
+    test('pose senang memakai badan duduk biasa, kaki depan tetap di tanah', () {
+      final sit = ShibaArt.parts(ShibaPose.sit)!;
+      final happy = ShibaArt.parts(ShibaPose.happy)!;
+      final celebrate = ShibaArt.parts(ShibaPose.celebrate)!;
+      expect(happy.torso, sit.torso);
+      expect(celebrate.head, happy.head);
+      expect(happy.head, isNot(sit.head));
+      expect(celebrate.torso.length, greaterThan(sit.torso.length));
     });
 
     test('pose kepala saja tidak punya lapisan', () {

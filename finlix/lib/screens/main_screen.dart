@@ -15,6 +15,9 @@ import '../core/theme/app_motion.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../core/services/notification_service.dart';
+import '../core/services/app_actions.dart';
+import '../core/services/app_lock.dart';
+import '../core/services/recurring_runner.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -23,7 +26,8 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateMixin {
+class _MainScreenState extends State<MainScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _currentIndex = 0;
   late final AnimationController _tabFade = AnimationController(
     vsync: this,
@@ -39,6 +43,10 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AppActions.pending.removeListener(_runPending);
+    AppLock.instance.removeListener(_runPending);
+    RecurringRunner.created.removeListener(_announceRecurring);
     _tabFade.dispose();
     super.dispose();
   }
@@ -51,6 +59,71 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     NotificationService.instance.refreshUnreadCount();
+    WidgetsBinding.instance.addObserver(this);
+    AppActions.pending.addListener(_runPending);
+    AppLock.instance.addListener(_runPending);
+    RecurringRunner.created.addListener(_announceRecurring);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _announceRecurring();
+      _runPending();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshAfterResume();
+  }
+
+  /// Aplikasi dibuka lagi (mungkin sudah ganti hari): catat yang jatuh tempo, segarkan widget HP.
+  Future<void> _refreshAfterResume() async {
+    final created = await RecurringRunner.run();
+    if (!mounted) return;
+    if (created > 0) {
+      _reloadAll();
+    } else {
+      NotificationService.instance.refreshUnreadCount();
+    }
+  }
+
+  void _reloadAll() {
+    dashboardKey.currentState?.loadData();
+    analyticsKey.currentState?.loadData();
+    savingsKey.currentState?.loadData();
+    profileKey.currentState?.loadData();
+    NotificationService.instance.refreshUnreadCount();
+  }
+
+  void _announceRecurring() {
+    final n = RecurringRunner.created.value;
+    if (n == 0 || !mounted) return;
+    RecurringRunner.created.value = 0;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.t('rec.recorded', args: {'n': '$n'}))),
+    );
+  }
+
+  /// Menjalankan permintaan dari widget/notifikasi setelah kunci terbuka.
+  void _runPending() {
+    if (!mounted || AppLock.instance.locked) return;
+    if (AppActions.pending.value == null) return;
+    // Jangan menumpuk halaman Catat di atas halaman lain yang sedang dibuka.
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      AppActions.take();
+      return;
+    }
+    if (AppActions.take() == AppActions.add) _openAdd();
+  }
+
+  Future<void> _openAdd() async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AddTransactionScreen()),
+    );
+    if (result != true || !mounted) return;
+    Haptics.success();
+    ConfettiBurst.show(context);
+    await RecurringRunner.run();
+    if (mounted) _reloadAll();
   }
 
   GlobalKey<DashboardScreenState> get dashboardKey =>
@@ -143,26 +216,7 @@ class _MainScreenState extends State<MainScreen> with SingleTickerProviderStateM
           bottomNavigationBar: CustomBottomNavBar(
             currentIndex: _currentIndex,
             onTap: _switchTab,
-            onAddTap: () async {
-              final result = await Navigator.push<bool>(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AddTransactionScreen(),
-                ),
-              );
-
-              if (result == true) {
-                if (context.mounted) {
-                  Haptics.success();
-                  ConfettiBurst.show(context);
-                }
-                dashboardKey.currentState?.loadData();
-                analyticsKey.currentState?.loadData();
-                savingsKey.currentState?.loadData();
-                profileKey.currentState?.loadData();
-                NotificationService.instance.refreshUnreadCount();
-              }
-            },
+            onAddTap: _openAdd,
           ),
         );
       },

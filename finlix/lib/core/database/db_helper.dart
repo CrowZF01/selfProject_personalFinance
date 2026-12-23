@@ -2,8 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../../models/account_model.dart';
+import '../../models/category_model.dart';
+import '../../models/recurring_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/savings_goal_model.dart';
+import '../logic/recurrence.dart';
 
 class DbHelper {
   static final DbHelper instance = DbHelper._init();
@@ -11,7 +14,7 @@ class DbHelper {
   /// Versi skema database. Naikkan angka ini setiap ada perubahan tabel/kolom,
   /// lalu tambahkan langkah migrasinya di [_migrateTo] DAN perbarui [_createDB]
   /// agar instalasi baru langsung memakai skema terbaru.
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   /// Tabel & kolom yang ikut dalam backup/restore (urutan = urutan restore).
   static const Map<String, List<String>> _backupColumns = {
@@ -19,7 +22,17 @@ class DbHelper {
     'transactions': ['id', 'title', 'amount', 'type', 'category_id', 'date', 'note', 'account_id'],
     'transfers': ['id', 'from_account_id', 'to_account_id', 'amount', 'date', 'note'],
     'savings_goals': ['id', 'title', 'target_amount', 'current_amount', 'emoji', 'target_date'],
+    'categories': ['id', 'name', 'type', 'icon_key', 'color', 'archived'],
+    'category_budgets': ['category_id', 'amount'],
+    'recurring': ['id', 'title', 'amount', 'type', 'category_id', 'account_id', 'frequency', 'next_date', 'anchor_day', 'active'],
     'settings': ['key', 'value'],
+  };
+
+  /// Pengaturan yang hanya berlaku di HP ini: tidak ikut backup dan tidak tertimpa saat memulihkan.
+  /// `user_pin` adalah sisa versi lama (PIN tanpa diacak) dan selalu dibuang.
+  static const Set<String> deviceOnlySettings = {
+    'lock_pin_hash', 'lock_pin_salt', 'lock_biometric', 'lock_fails', 'lock_until', 'user_pin',
+    'biometric_enabled', 'notif_enabled',
   };
 
   static List<String> get backupTables => _backupColumns.keys.toList();
@@ -78,6 +91,10 @@ class DbHelper {
       final id = await db.insert('accounts', _defaultAccountMap());
       await db.update('transactions', {'account_id': id});
     }
+    if (version == 3) {
+      // Kategori buatan sendiri, budget per kategori, transaksi berulang.
+      await _createPlanningTables(db);
+    }
   }
 
   static Map<String, Object?> _defaultAccountMap() => {
@@ -107,6 +124,39 @@ class DbHelper {
     ''');
   }
 
+  Future<void> _createPlanningTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS categories (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        icon_key TEXT NOT NULL,
+        color INTEGER NOT NULL,
+        archived INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS category_budgets (
+        category_id TEXT PRIMARY KEY,
+        amount REAL NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS recurring (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        type TEXT NOT NULL,
+        category_id TEXT NOT NULL,
+        account_id INTEGER,
+        frequency TEXT NOT NULL,
+        next_date TEXT NOT NULL,
+        anchor_day INTEGER NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+  }
+
   Future<void> _createDB(Database db, int version) async {
     // Transactions Table
     await db.execute('''
@@ -125,6 +175,7 @@ class DbHelper {
     // Accounts & Transfers (multi-dompet) + dompet utama bawaan
     await _createAccountTables(db);
     await db.insert('accounts', _defaultAccountMap());
+    await _createPlanningTables(db);
 
     // Savings Goals Table
     await db.execute('''
@@ -276,6 +327,131 @@ class DbHelper {
     await db.delete('transfers', where: 'id = ?', whereArgs: [id]);
   }
 
+  // --- Kategori buatan sendiri ---
+
+  Future<List<CategoryModel>> getCustomCategories() async {
+    final db = await instance.database;
+    final rows = await db.query('categories', orderBy: 'id ASC');
+    return rows.map(CategoryModel.fromMap).toList();
+  }
+
+  Future<void> saveCustomCategory(CategoryModel category) async {
+    final db = await instance.database;
+    await db.insert(
+      'categories',
+      category.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Menghapus kategori buatan. Bila masih dipakai transaksi atau jadwal berulang, kategori hanya
+  /// diarsipkan supaya nama dan ikonnya tetap tampil. Mengembalikan true bila benar-benar terhapus.
+  Future<bool> removeCustomCategory(String id) async {
+    final db = await instance.database;
+    return await db.transaction((txn) async {
+      final used = Sqflite.firstIntValue(await txn.rawQuery(
+            'SELECT (SELECT COUNT(*) FROM transactions WHERE category_id = ?) + '
+            '(SELECT COUNT(*) FROM recurring WHERE category_id = ?)',
+            [id, id],
+          )) ??
+          0;
+      await txn.delete('category_budgets', where: 'category_id = ?', whereArgs: [id]);
+      if (used > 0) {
+        await txn.update('categories', {'archived': 1}, where: 'id = ?', whereArgs: [id]);
+        return false;
+      }
+      await txn.delete('categories', where: 'id = ?', whereArgs: [id]);
+      return true;
+    });
+  }
+
+  // --- Budget per kategori ---
+
+  Future<Map<String, double>> getCategoryBudgets() async {
+    final db = await instance.database;
+    final rows = await db.query('category_budgets');
+    return {
+      for (final r in rows) r['category_id'] as String: (r['amount'] as num).toDouble(),
+    };
+  }
+
+  /// [amount] nol atau kurang menghapus batas kategori itu.
+  Future<void> setCategoryBudget(String categoryId, double amount) async {
+    final db = await instance.database;
+    if (amount <= 0) {
+      await db.delete('category_budgets', where: 'category_id = ?', whereArgs: [categoryId]);
+      return;
+    }
+    await db.insert(
+      'category_budgets',
+      {'category_id': categoryId, 'amount': amount},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  // --- Transaksi berulang ---
+
+  Future<List<RecurringModel>> getRecurring() async {
+    final db = await instance.database;
+    final rows = await db.query('recurring', orderBy: 'next_date ASC, id ASC');
+    return rows.map(RecurringModel.fromMap).toList();
+  }
+
+  Future<void> saveRecurring(RecurringModel item) async {
+    final db = await instance.database;
+    if (item.id == null) {
+      await db.insert('recurring', item.toMap());
+    } else {
+      await db.update('recurring', item.toMap(), where: 'id = ?', whereArgs: [item.id]);
+    }
+  }
+
+  Future<void> deleteRecurring(int id) async {
+    final db = await instance.database;
+    await db.delete('recurring', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Mencatat semua transaksi berulang yang sudah jatuh tempo sampai hari ini, lalu memajukan
+  /// jadwalnya. Pencatatan dan pemajuan jadwal berada dalam satu transaksi database, jadi tidak
+  /// mungkin tercatat dua kali. Mengembalikan jumlah transaksi yang dibuat.
+  Future<int> applyDueRecurring(DateTime now) async {
+    final db = await instance.database;
+    final defaultAccount = await getDefaultAccountId();
+    return await db.transaction((txn) async {
+      final accountRows = await txn.query('accounts', columns: ['id']);
+      final accountIds = accountRows.map((r) => r['id'] as int).toSet();
+      final rows = await txn.query('recurring', where: 'active = 1');
+      var created = 0;
+      for (final item in rows.map(RecurringModel.fromMap)) {
+        final due = Recurrence.dueUntil(item, now);
+        if (due.isEmpty) continue;
+        final account = accountIds.contains(item.accountId) ? item.accountId! : defaultAccount;
+        for (final day in due) {
+          await txn.insert('transactions', {
+            'title': item.title,
+            'amount': item.amount,
+            'type': item.type.name,
+            'category_id': item.categoryId,
+            'date': DateTime(day.year, day.month, day.day, 8).toIso8601String(),
+            'note': item.title,
+            'account_id': account,
+          });
+          created++;
+        }
+        await txn.update(
+          'recurring',
+          {
+            'next_date': Recurrence.next(due.last, item.frequency, item.anchorDay)
+                .toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [item.id],
+        );
+      }
+      return created;
+    });
+  }
+
   // --- Savings Goals CRUD ---
   Future<int> insertSavingsGoal(SavingsGoalModel goal) async {
     final db = await instance.database;
@@ -319,7 +495,8 @@ class DbHelper {
 
   /// Top-up pot sekaligus mencatat pengeluaran bertipe "Savings" agar saldo
   /// di Home ikut berkurang. Keduanya dijalankan dalam satu transaksi database.
-  Future<void> topUpSavingsGoalAndRecord(int id, double amount) async {
+  /// [accountId] dompet asal uangnya; null = dompet utama.
+  Future<void> topUpSavingsGoalAndRecord(int id, double amount, {int? accountId}) async {
     final db = await instance.database;
     await db.transaction((txn) async {
       final goals = await txn.query('savings_goals', where: 'id = ?', whereArgs: [id]);
@@ -334,7 +511,7 @@ class DbHelper {
       );
       final accRows = await txn.rawQuery('SELECT MIN(id) AS id FROM accounts');
       await txn.insert('transactions', {
-        'account_id': accRows.first['id'],
+        'account_id': accountId ?? accRows.first['id'],
         'title': 'Top-up: $title',
         'amount': amount,
         'type': 'expense',
@@ -468,6 +645,14 @@ class DbHelper {
         'UPDATE transfers SET amount = ROUND(amount * ?, ?)',
         [factor, decimals],
       );
+      await txn.rawUpdate(
+        'UPDATE category_budgets SET amount = ROUND(amount * ?, ?)',
+        [factor, decimals],
+      );
+      await txn.rawUpdate(
+        'UPDATE recurring SET amount = ROUND(amount * ?, ?)',
+        [factor, decimals],
+      );
       final rows = await txn.query('settings', where: 'key = ?', whereArgs: ['monthly_budget']);
       if (rows.isNotEmpty) {
         final old = double.tryParse(rows.first['value'] as String);
@@ -494,6 +679,15 @@ class DbHelper {
     return isIdr ? 5000000.0 : 1500.0;
   }
 
+  Future<void> deleteSetting(String key) async {
+    try {
+      final db = await instance.database;
+      await db.delete('settings', where: 'key = ?', whereArgs: [key]);
+    } catch (e) {
+      debugPrint('DbHelper deleteSetting error: $e');
+    }
+  }
+
   Future<void> setMonthlyBudget(double budget) async {
     await setSetting('monthly_budget', budget.toString());
   }
@@ -504,7 +698,6 @@ class DbHelper {
     final email = await getSetting('user_email') ?? '';
     final currency = await getSetting('currency') ?? 'IDR (Rp)';
     final salaryDay = await getSetting('salary_day') ?? '25';
-    final biometric = await getSetting('biometric_enabled') ?? 'true';
     final budgetAlert = await getSetting('budget_alert_enabled') ?? 'true';
     final haptics = await getSetting('haptics_enabled') ?? 'true';
 
@@ -514,7 +707,6 @@ class DbHelper {
       'user_email': email,
       'currency': currency,
       'salary_day': salaryDay,
-      'biometric_enabled': biometric,
       'budget_alert_enabled': budgetAlert,
       'haptics_enabled': haptics,
     };
@@ -530,6 +722,10 @@ class DbHelper {
     for (final table in _backupColumns.keys) {
       result[table] = await db.query(table);
     }
+    result['settings'] = [
+      for (final row in result['settings']!)
+        if (!deviceOnlySettings.contains(row['key'])) row,
+    ];
     return result;
   }
 
@@ -541,6 +737,10 @@ class DbHelper {
     final db = await instance.database;
     await _ensureSettingsTable(db);
     await db.transaction((txn) async {
+      final deviceSettings = [
+        for (final row in await txn.query('settings'))
+          if (deviceOnlySettings.contains(row['key'])) Map<String, Object?>.of(row),
+      ];
       for (final table in _backupColumns.keys) {
         await txn.delete(table);
       }
@@ -555,8 +755,12 @@ class DbHelper {
           for (final column in entry.value) {
             if (raw.containsKey(column)) row[column] = raw[column];
           }
+          if (entry.key == 'settings' && deviceOnlySettings.contains(row['key'])) continue;
           await txn.insert(entry.key, row);
         }
+      }
+      for (final row in deviceSettings) {
+        await txn.insert('settings', row, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       // Backup lama (v1) belum punya dompet: pastikan selalu ada dompet utama
       // dan setiap transaksi menunjuk ke dompet yang valid.
@@ -580,6 +784,9 @@ class DbHelper {
     await db.delete('accounts');
     await db.insert('accounts', _defaultAccountMap());
     await db.delete('savings_goals');
+    await db.delete('categories');
+    await db.delete('category_budgets');
+    await db.delete('recurring');
     await db.delete('settings');
     _settingsTableVerified = false;
     await _ensureSettingsTable(db);

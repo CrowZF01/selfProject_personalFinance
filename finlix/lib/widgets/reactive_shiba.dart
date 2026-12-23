@@ -18,7 +18,8 @@ export '../core/art/shiba_art.dart' show ShibaPose;
 /// - Selalu: bernapas pelan; pada pose badan penuh ekornya bergoyang pelan.
 /// - Sendiri tiap 2-5 detik (acak): melompat kecil, memiringkan kepala, menggeleng, atau
 ///   mengibas ekor cepat. Pose cemas lebih sering menggeleng. Pose ngantuk hanya bernapas
-///   dan mengeluarkan huruf "z" yang melayang.
+///   dan mengeluarkan huruf "z" yang melayang. Pose senang: ekor terus bergoyang cepat dan
+///   kepala sering dimiringkan agak lama.
 /// - Diketuk: memantul, tersenyum 1,4 detik, tiga jejak kaki naik, getar halus.
 /// - Diketuk lima kali dalam 2 detik: melompat tiga kali, ekor mengibas, konfeti.
 ///
@@ -42,7 +43,7 @@ class ReactiveShiba extends StatefulWidget {
 }
 
 /// Jenis gerak acak.
-enum _Act { hop, tilt, shake, wag, jump }
+enum _Act { hop, tilt, lean, shake, wag, jump }
 
 class _ReactiveShibaState extends State<ReactiveShiba>
     with TickerProviderStateMixin {
@@ -104,6 +105,9 @@ class _ReactiveShibaState extends State<ReactiveShiba>
     if (widget.pose == ShibaPose.peekWorried) {
       return _rnd.nextDouble() < 0.7 ? _Act.shake : _Act.tilt;
     }
+    if (ShibaArt.isJoyful(widget.pose)) {
+      return _rnd.nextDouble() < 0.75 ? _Act.lean : _Act.hop;
+    }
     // Ekor hanya ada di pose badan penuh; pose kepala saja tidak mengibas.
     final full = ShibaArt.isFullBody(widget.pose);
     final pool = full
@@ -118,6 +122,7 @@ class _ReactiveShibaState extends State<ReactiveShiba>
       milliseconds: switch (kind) {
         _Act.hop => 800,
         _Act.tilt => 1100,
+        _Act.lean => 2400,
         _Act.shake => 1100,
         _Act.wag => 1800,
         _Act.jump => 1200,
@@ -164,11 +169,11 @@ class _ReactiveShibaState extends State<ReactiveShiba>
 
   /// Lapisan [ekor, badan, kepala] untuk pose badan penuh pada tema [dark].
   List<Widget> _layers(ShibaParts parts, ShibaPose pose, bool dark) {
-    return _layerCache.putIfAbsent('${pose.name}-$dark-${widget.size}', () {
+    return _layerCache.putIfAbsent('${pose.name}-$dark-${widget.size}${ShibaArt.accessoryKey}', () {
       final h = widget.size * ShibaArt.aspect(pose);
       Widget layer(String name, String svg) => SvgPicture.string(
             svg,
-            key: ValueKey('shiba-$name-${pose.name}-${dark ? 'dark' : 'light'}'),
+            key: ValueKey('shiba-$name-${pose.name}-${dark ? 'dark' : 'light'}${ShibaArt.accessoryKey}'),
             width: widget.size,
             height: h,
             excludeFromSemantics: true,
@@ -184,9 +189,9 @@ class _ReactiveShibaState extends State<ReactiveShiba>
   @override
   Widget build(BuildContext context) {
     // Widget const tidak ikut dibangun ulang saat tema berganti, jadi dengarkan sendiri.
-    return ValueListenableBuilder<String>(
-      valueListenable: AppTheme.themeNotifier,
-      builder: (context, _, _) => _content(context),
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppTheme.themeNotifier, ShibaArt.accessory]),
+      builder: (context, _) => _content(context),
     );
   }
 
@@ -202,6 +207,7 @@ class _ReactiveShibaState extends State<ReactiveShiba>
     final full = ShibaArt.isFullBody(shownPose);
     final parts = full ? ShibaArt.parts(shownPose, dark: dark) : null;
     final sleepy = shownPose == ShibaPose.sleepy;
+    final joyful = ShibaArt.isJoyful(shownPose);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -232,6 +238,10 @@ class _ReactiveShibaState extends State<ReactiveShiba>
                   scale *= 1 + math.sin(a * math.pi) * 0.05;
                 case _Act.tilt:
                   headAngle = math.sin(a * math.pi) * 0.22;
+                case _Act.lean:
+                  // Miring, tahan sebentar, lalu tegak lagi.
+                  final k = (a < 0.5 ? a : 1 - a) / 0.2;
+                  headAngle = Curves.easeInOut.transform(k.clamp(0.0, 1.0)) * 0.16;
                 case _Act.shake:
                   headAngle = math.sin(a * math.pi * 6) * 0.22 * (1 - a * 0.6);
                 case _Act.wag:
@@ -256,7 +266,9 @@ class _ReactiveShibaState extends State<ReactiveShiba>
                     ? 0.05 * math.sin(w)
                     : fastTail
                         ? 0.22 * math.sin(w * 5)
-                        : 0.10 * math.sin(w);
+                        : joyful
+                            ? 0.15 * math.sin(w * 4)
+                            : 0.10 * math.sin(w);
 
             final Widget body;
             if (parts != null) {

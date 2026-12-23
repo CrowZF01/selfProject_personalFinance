@@ -54,7 +54,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
     for (final a in _accounts) {
       if (a.id == id) return a.name;
     }
-    return 'Dompet #$id';
+    return AppStrings.pick('Dompet #$id', 'Wallet #$id');
   }
 
   void _snack(String msg, {bool error = false}) {
@@ -119,7 +119,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
           backgroundColor: AppColors.background,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Text(
-            existing == null ? 'Tambah Dompet' : 'Ubah Dompet',
+            existing == null ? AppStrings.pick('Tambah Dompet', 'Add wallet') : AppStrings.pick('Ubah Dompet', 'Edit wallet'),
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           ),
           content: SingleChildScrollView(
@@ -154,7 +154,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 TextField(
                   controller: nameCtrl,
                   maxLength: 24,
-                  decoration: _fieldDecoration('Nama dompet', hint: 'mis. Tunai, BCA, GoPay'),
+                  decoration: _fieldDecoration(AppStrings.pick('Nama dompet', 'Wallet name'), hint: AppStrings.pick('mis. Tunai, BCA, GoPay', 'e.g. Cash, bank, e-wallet')),
                 ),
                 const SizedBox(height: 4),
                 TextField(
@@ -162,8 +162,8 @@ class _WalletsScreenState extends State<WalletsScreen> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: _amountFormatters,
                   decoration: _fieldDecoration(
-                    'Saldo awal',
-                    hint: 'Saldo dompet sebelum dicatat di aplikasi',
+                    AppStrings.pick('Saldo awal', 'Starting balance'),
+                    hint: AppStrings.pick('Saldo dompet sebelum dicatat di aplikasi', 'Balance before you started tracking'),
                   ),
                 ),
                 if (error != null) ...[
@@ -181,16 +181,16 @@ class _WalletsScreenState extends State<WalletsScreen> {
                     await DbHelper.instance.deleteAccount(existing.id!);
                     if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                     await _load();
-                    _snack('Dompet dihapus');
+                    _snack(AppStrings.pick('Dompet dihapus', 'Wallet deleted'));
                   } on StateError catch (e) {
                     setLocal(() => error = e.message);
                   }
                 },
-                child: Text('Hapus', style: TextStyle(color: AppColors.expense)),
+                child: Text(AppStrings.pick('Hapus', 'Delete'), style: TextStyle(color: AppColors.expense)),
               ),
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+              child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.textMuted)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -201,18 +201,18 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 final name = nameCtrl.text.trim();
                 final opening = balCtrl.text.trim().isEmpty ? 0.0 : _parseAmount(balCtrl.text);
                 if (name.isEmpty) {
-                  setLocal(() => error = 'Nama dompet wajib diisi.');
+                  setLocal(() => error = AppStrings.pick('Nama dompet wajib diisi.', 'Enter a wallet name.'));
                   return;
                 }
                 if (opening == null) {
-                  setLocal(() => error = 'Saldo awal tidak valid.');
+                  setLocal(() => error = AppStrings.pick('Saldo awal tidak valid.', 'Invalid starting balance.'));
                   return;
                 }
                 final dup = _accounts.any(
                   (a) => a.id != existing?.id && a.name.toLowerCase() == name.toLowerCase(),
                 );
                 if (dup) {
-                  setLocal(() => error = 'Nama dompet sudah dipakai.');
+                  setLocal(() => error = AppStrings.pick('Nama dompet sudah dipakai.', 'That name is already used.'));
                   return;
                 }
                 if (existing == null) {
@@ -227,7 +227,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                 await _load();
               },
-              child: const Text('Simpan', style: TextStyle(color: Colors.white)),
+              child: Text(AppStrings.pick('Simpan', 'Save'), style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -280,31 +280,31 @@ class _WalletsScreenState extends State<WalletsScreen> {
         builder: (context, setLocal) => AlertDialog(
           backgroundColor: AppColors.background,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text(
-            'Transfer Antar Dompet',
+          title: Text(
+            AppStrings.pick('Transfer Antar Dompet', 'Transfer between wallets'),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                picker('Dari', from, (v) => setLocal(() => from = v)),
+                picker(AppStrings.pick('Dari', 'From'), from, (v) => setLocal(() => from = v)),
                 picker('Ke', to, (v) => setLocal(() => to = v)),
                 const SizedBox(height: 10),
                 TextField(
                   controller: amountCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: _amountFormatters,
-                  decoration: _fieldDecoration('Nominal'),
+                  decoration: _fieldDecoration(AppStrings.pick('Nominal', 'Amount')),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: noteCtrl,
-                  decoration: _fieldDecoration('Catatan (opsional)'),
+                  decoration: _fieldDecoration(AppStrings.pick('Catatan (opsional)', 'Note (optional)')),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Transfer tidak dihitung sebagai pemasukan atau pengeluaran.',
+                  AppStrings.pick('Transfer tidak dihitung sebagai pemasukan atau pengeluaran.', 'Transfers do not count as income or spending.'),
                   style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
                 ),
                 if (error != null) ...[
@@ -317,7 +317,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+              child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.textMuted)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -327,11 +327,11 @@ class _WalletsScreenState extends State<WalletsScreen> {
               onPressed: () async {
                 final amount = _parseAmount(amountCtrl.text);
                 if (from == to) {
-                  setLocal(() => error = 'Dompet asal dan tujuan harus berbeda.');
+                  setLocal(() => error = AppStrings.pick('Dompet asal dan tujuan harus berbeda.', 'Choose two different wallets.'));
                   return;
                 }
                 if (amount == null || amount <= 0) {
-                  setLocal(() => error = 'Masukkan nominal yang valid.');
+                  setLocal(() => error = AppStrings.pick('Masukkan nominal yang valid.', 'Enter a valid amount.'));
                   return;
                 }
                 final note = noteCtrl.text.trim();
@@ -344,7 +344,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 ));
                 if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                 await _load();
-                _snack('Transfer dicatat');
+                _snack(AppStrings.pick('Transfer dicatat', 'Transfer recorded'));
               },
               child: const Text('Transfer', style: TextStyle(color: Colors.white)),
             ),
@@ -359,16 +359,18 @@ class _WalletsScreenState extends State<WalletsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
-        title: const Text('Hapus transfer?'),
+        title: Text(AppStrings.pick('Hapus transfer?', 'Delete transfer?')),
         content: Text(
-          '${AppFormatters.formatCurrency(t.amount)} dari ${_nameOf(t.fromAccountId)} '
-          'ke ${_nameOf(t.toAccountId)}. Saldo kedua dompet akan kembali seperti sebelum transfer.',
+          AppStrings.pick(
+            '${AppFormatters.formatCurrency(t.amount)} dari ${_nameOf(t.fromAccountId)} ke ${_nameOf(t.toAccountId)}. Saldo kedua dompet akan kembali seperti sebelum transfer.',
+            '${AppFormatters.formatCurrency(t.amount)} from ${_nameOf(t.fromAccountId)} to ${_nameOf(t.toAccountId)}. Both balances go back to what they were before the transfer.',
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppStrings.pick('Batal', 'Cancel'))),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Hapus', style: TextStyle(color: AppColors.expense)),
+            child: Text(AppStrings.pick('Hapus', 'Delete'), style: TextStyle(color: AppColors.expense)),
           ),
         ],
       ),

@@ -21,7 +21,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        // Wajib untuk flutter_local_notifications (walau notifikasi terjadwal belum dipakai).
+        // Wajib untuk flutter_local_notifications.
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

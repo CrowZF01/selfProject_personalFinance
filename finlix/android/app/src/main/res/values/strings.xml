@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hanya untuk widget. Setelah aplikasi dibuka, teksnya mengikuti bahasa di dalam aplikasi. -->
+    <string name="widget_description">Jatah belanja hari ini dan tombol catat cepat</string>
+    <string name="widget_add">Catat transaksi</string>
+    <string name="widget_safe">Aman dipakai hari ini</string>
+    <string name="widget_over_today">Lebih dari jatah hari ini</string>
+    <string name="widget_over_budget">Lewat budget</string>
+    <string name="widget_days">{n} hari lagi sampai gajian</string>
+    <string name="widget_last_day">Hari terakhir periode ini</string>
+    <string name="widget_stale">Buka FinLix untuk memperbarui</string>
+    <string name="widget_hidden">Buka FinLix untuk melihat</string>
+</resources>

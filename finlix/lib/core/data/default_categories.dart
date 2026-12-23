@@ -90,15 +90,31 @@ class DefaultCategories {
     ),
   ];
 
-  /// Semua kategori (expense + income) dalam satu list.
+  /// Kategori buatan pengguna (termasuk yang diarsipkan), dimuat dari database saat aplikasi dibuka.
+  static List<CategoryModel> _custom = const [];
+  static List<CategoryModel> get custom => _custom;
+  static void setCustom(List<CategoryModel> categories) =>
+      _custom = List.unmodifiable(categories);
+
+  /// Kategori yang bisa dipilih untuk pengeluaran/pemasukan: bawaan lalu buatan sendiri.
+  /// [include] memaksa kategori arsip tertentu tetap muncul (mis. saat mengubah transaksi lama).
+  static List<CategoryModel> forType({required bool expense, String? include}) => [
+        ...(expense ? expenseCategories : incomeCategories),
+        for (final c in _custom)
+          if (c.isExpense == expense && (!c.archived || c.id == include)) c,
+      ];
+
+  /// Semua kategori bawaan (expense + income) dalam satu list.
   static List<CategoryModel> get all => [...expenseCategories, ...incomeCategories];
 
   /// Cari kategori berdasarkan `id`. Mengembalikan `null` bila tidak ditemukan.
   static CategoryModel? byId(String id) {
-    try {
-      return all.firstWhere((c) => c.id == id);
-    } catch (_) {
-      return null;
+    for (final c in _custom) {
+      if (c.id == id) return c;
     }
+    for (final c in all) {
+      if (c.id == id) return c;
+    }
+    return null;
   }
 }

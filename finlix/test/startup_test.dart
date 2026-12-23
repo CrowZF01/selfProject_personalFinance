@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:finlix/core/l10n/app_strings.dart';
 import 'package:finlix/core/logic/first_run.dart';
 import 'package:finlix/core/theme/app_theme.dart';
+import 'package:finlix/core/utils/amount_input.dart';
 import 'package:finlix/screens/startup/onboarding_screen.dart';
 import 'package:finlix/screens/startup/splash_intro.dart';
 import 'package:finlix/screens/startup/startup_gate.dart';

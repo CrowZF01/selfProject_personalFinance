@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../models/account_model.dart';
 import '../../models/savings_goal_model.dart';
+import '../../widgets/sub_page.dart' show PillChoice;
 import '../../core/l10n/app_strings.dart';
 import '../../core/utils/haptics.dart';
 import '../../widgets/confetti_burst.dart';
@@ -35,6 +37,7 @@ class SavingsScreen extends StatefulWidget {
 class SavingsScreenState extends State<SavingsScreen> {
   bool _isRoundUpsEnabled = true;
   List<SavingsGoalModel> _goals = [];
+  List<AccountModel> _accounts = [];
   bool _isLoading = true;
 
   @override
@@ -50,10 +53,12 @@ class SavingsScreenState extends State<SavingsScreen> {
       // Seed default pots jika tabel kosong
       // await DbHelper.instance.seedDefaultSavingsGoalsIfEmpty();
       final data = await DbHelper.instance.getAllSavingsGoals();
+      final accounts = await DbHelper.instance.getAccounts();
       NotificationService.instance.refreshUnreadCount();
       if (mounted) {
         setState(() {
           _goals = data;
+          _accounts = accounts;
           _isLoading = false;
         });
       }
@@ -799,7 +804,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${AppFormatters.formatCurrency(goal.currentAmount)} of ${AppFormatters.formatCurrency(goal.targetAmount)} (${goal.progressPercent.toStringAsFixed(1)}%)',
+                          '${AppFormatters.formatCurrency(goal.currentAmount)} / ${AppFormatters.formatCurrency(goal.targetAmount)} (${goal.progressPercent.toStringAsFixed(1)}%)',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AppColors.textMuted,
@@ -832,8 +837,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                         _showTopUpDialog(goal);
                       },
                       icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                      label: const Text(
-                        'Top-Up Saldo',
+                      label: Text(
+                        AppStrings.pick('Top-up', 'Top up'),
                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                       ),
                     ),
@@ -855,7 +860,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                       _showCreateOrEditPotModal(existingGoal: goal);
                     },
                     icon: const Icon(Icons.edit_outlined, size: 20),
-                    tooltip: 'Edit Pot',
+                    tooltip: AppStrings.pick('Ubah Pot', 'Edit pot'),
                   ),
                   const SizedBox(width: 8),
 
@@ -874,7 +879,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                       _confirmDeletePot(goal);
                     },
                     icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                    tooltip: 'Hapus Pot',
+                    tooltip: AppStrings.pick('Hapus Pot', 'Delete pot'),
                   ),
                 ],
               ),
@@ -887,6 +892,7 @@ class SavingsScreenState extends State<SavingsScreen> {
 
   /// Dialog Input Top Up Dana ke Pot
   void _showTopUpDialog(SavingsGoalModel goal) {
+    var accountId = _accounts.isEmpty ? null : _accounts.first.id;
     final controller = TextEditingController();
     final quickAmounts = AppFormatters.isIdr
         ? [10000.0, 50000.0, 100000.0, 250000.0]
@@ -927,7 +933,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                     Row(
                       children: [
                         Text(
-                          'Top-Up: ${goal.title}',
+                          AppStrings.pick('Top-up: ${goal.title}', 'Top up: ${goal.title}'),
                           style: TextStyle(
                             fontSize: 17.5,
                             fontWeight: FontWeight.w700,
@@ -940,7 +946,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Sisa target: ${AppFormatters.formatCurrency(goal.remainingAmount)}',
+                      AppStrings.pick('Kurang ${AppFormatters.formatCurrency(goal.remainingAmount)} lagi', '${AppFormatters.formatCurrency(goal.remainingAmount)} to go'),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: AppColors.textMuted,
@@ -1014,6 +1020,30 @@ class SavingsScreenState extends State<SavingsScreen> {
                         ),
                       ),
                     ),
+                    if (_accounts.length > 1) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        AppStrings.pick('Dari dompet', 'From wallet'),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final a in _accounts)
+                            PillChoice(
+                              label: '${a.emoji} ${a.name}',
+                              selected: a.id == accountId,
+                              onTap: () => setModalState(() => accountId = a.id),
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 20),
 
                     // Confirm Top-up Button
@@ -1033,7 +1063,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                           final amount = double.tryParse(controller.text.trim()) ?? 0.0;
                           if (amount <= 0) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Masukkan nominal top-up yang valid')),
+                              SnackBar(content: Text(AppStrings.pick('Masukkan nominal yang valid', 'Enter a valid amount'))),
                             );
                             return;
                           }
@@ -1041,7 +1071,11 @@ class SavingsScreenState extends State<SavingsScreen> {
                           final messenger = ScaffoldMessenger.of(context);
                           var justCompleted = false;
                           if (goal.id != null) {
-                            await DbHelper.instance.topUpSavingsGoalAndRecord(goal.id!, amount);
+                            await DbHelper.instance.topUpSavingsGoalAndRecord(
+                              goal.id!,
+                              amount,
+                              accountId: accountId,
+                            );
                             await loadData();
                             // Pot yang baru saja penuh: rayakan dengan konfeti.
                             justCompleted = !goal.isCompleted &&
@@ -1058,14 +1092,14 @@ class SavingsScreenState extends State<SavingsScreen> {
                           if (mounted) {
                             messenger.showSnackBar(
                               SnackBar(
-                                content: Text('Berhasil menambah ${AppFormatters.formatCurrency(amount)} ke ${goal.title}!'),
+                                content: Text(AppStrings.pick('${AppFormatters.formatCurrency(amount)} masuk ke ${goal.title}', '${AppFormatters.formatCurrency(amount)} added to ${goal.title}')),
                                 backgroundColor: AppColors.primary,
                               ),
                             );
                           }
                         },
-                        child: const Text(
-                          'Konfirmasi Tambah Saldo',
+                        child: Text(
+                          AppStrings.pick('Tambah ke Pot', 'Add money'),
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -1089,17 +1123,17 @@ class SavingsScreenState extends State<SavingsScreen> {
           backgroundColor: AppColors.background,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Text(
-            'Hapus ${goal.title}?',
+            AppStrings.pick('Hapus ${goal.title}?', 'Delete ${goal.title}?'),
             style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.onSurface),
           ),
           content: Text(
-            'Apakah Anda yakin ingin menghapus pot tabungan "${goal.title}"? Tindakan ini tidak dapat dibatalkan.',
+            AppStrings.pick('Pot "${goal.title}" akan dihapus. Ini tidak bisa dibatalkan.', 'The pot "${goal.title}" will be deleted. This cannot be undone.'),
             style: TextStyle(color: AppColors.textMuted, fontSize: 13),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+              child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.textMuted)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -1114,12 +1148,12 @@ class SavingsScreenState extends State<SavingsScreen> {
                   await loadData();
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Pot "${goal.title}" berhasil dihapus.')),
+                      SnackBar(content: Text(AppStrings.pick('Pot "${goal.title}" dihapus', 'Pot "${goal.title}" deleted'))),
                     );
                   }
                 }
               },
-              child: const Text('Hapus', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(AppStrings.pick('Hapus', 'Delete'), style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ],
         );
@@ -1200,7 +1234,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          isEditing ? 'Edit Target Pot' : 'Create New Pot',
+                          isEditing ? AppStrings.pick('Ubah Pot', 'Edit pot') : AppStrings.pick('Pot Baru', 'New pot'),
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -1217,7 +1251,7 @@ class SavingsScreenState extends State<SavingsScreen> {
 
                     // Emoji Selector
                     Text(
-                      'PILIH EMOJI / IKON',
+                      AppStrings.pick('PILIH EMOJI', 'PICK AN EMOJI'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -1270,8 +1304,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                     TextField(
                       controller: titleController,
                       decoration: InputDecoration(
-                        labelText: 'Nama Tabungan / Impian',
-                        hintText: 'mis. Liburan ke Bali, MacBook Pro',
+                        labelText: AppStrings.pick('Nama pot', 'Pot name'),
+                        hintText: AppStrings.pick('mis. Liburan ke Bali, laptop baru', 'e.g. Bali trip, new laptop'),
                         filled: true,
                         fillColor: AppColors.cardSurfaceAlt,
                         border: OutlineInputBorder(
@@ -1298,7 +1332,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                             controller: targetController,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             decoration: InputDecoration(
-                              labelText: AppFormatters.isIdr ? 'Target Total (Rp)' : 'Target Total (\$)',
+                              labelText: AppFormatters.isIdr ? AppStrings.pick('Target (Rp)', 'Target (Rp)') : AppStrings.pick('Target (\$)', 'Target (\$)'),
                               hintText: AppFormatters.isIdr ? '1000000' : '500.00',
                               filled: true,
                               fillColor: AppColors.cardSurfaceAlt,
@@ -1324,8 +1358,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             decoration: InputDecoration(
                               labelText: isEditing
-                                  ? (AppFormatters.isIdr ? 'Saldo Terkumpul (Rp)' : 'Saldo Terkumpul (\$)')
-                                  : (AppFormatters.isIdr ? 'Saldo Awal (Rp)' : 'Saldo Awal (\$)'),
+                                  ? (AppFormatters.isIdr ? AppStrings.pick('Terkumpul (Rp)', 'Saved so far (Rp)') : AppStrings.pick('Terkumpul (\$)', 'Saved so far (\$)'))
+                                  : (AppFormatters.isIdr ? AppStrings.pick('Saldo awal (Rp)', 'Starting amount (Rp)') : AppStrings.pick('Saldo awal (\$)', 'Starting amount (\$)')),
                               hintText: AppFormatters.isIdr ? '0' : '0.00',
                               filled: true,
                               fillColor: AppColors.cardSurfaceAlt,
@@ -1382,8 +1416,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                             Expanded(
                               child: Text(
                                 selectedDate != null
-                                    ? 'Target Selesai: ${DateFormat('d MMMM yyyy').format(selectedDate!)}'
-                                    : 'Pilih Target Tanggal (Opsional)',
+                                    ? '${AppStrings.pick('Target', 'Due')}: ${DateFormat('d MMMM yyyy').format(selectedDate!)}'
+                                    : AppStrings.pick('Tanggal target (opsional)', 'Target date (optional)'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: selectedDate != null ? AppColors.onSurface : AppColors.textMuted,
@@ -1426,14 +1460,14 @@ class SavingsScreenState extends State<SavingsScreen> {
 
                           if (title.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Nama tabungan tidak boleh kosong')),
+                              SnackBar(content: Text(AppStrings.pick('Isi nama potnya dulu', 'Enter a name'))),
                             );
                             return;
                           }
 
                           if (target <= 0) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Target nominal harus lebih besar dari 0')),
+                              SnackBar(content: Text(AppStrings.pick('Target harus lebih besar dari 0', 'The target must be more than 0'))),
                             );
                             return;
                           }
@@ -1461,7 +1495,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                             if (mounted) {
                               messenger.showSnackBar(
                                 SnackBar(
-                                  content: Text('Pot "$title" berhasil diperbarui!'),
+                                  content: Text(AppStrings.pick('Pot "$title" diperbarui', 'Pot "$title" updated')),
                                   backgroundColor: AppColors.primary,
                                 ),
                               );
@@ -1485,7 +1519,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                             if (mounted) {
                               messenger.showSnackBar(
                                 SnackBar(
-                                  content: Text('Pot "$title" berhasil dibuat!'),
+                                  content: Text(AppStrings.pick('Pot "$title" dibuat', 'Pot "$title" created')),
                                   backgroundColor: AppColors.primary,
                                 ),
                               );
@@ -1493,7 +1527,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                           }
                         },
                         child: Text(
-                          isEditing ? 'Simpan Perubahan' : 'Simpan Target Pot',
+                          isEditing ? AppStrings.pick('Simpan Perubahan', 'Save changes') : AppStrings.pick('Buat Pot', 'Create pot'),
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ),

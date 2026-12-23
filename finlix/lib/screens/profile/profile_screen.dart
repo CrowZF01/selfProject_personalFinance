@@ -17,6 +17,17 @@ import '../../core/utils/haptics.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/shiba_mascot.dart';
 import '../../widgets/reactive_shiba.dart';
+import '../../core/art/shiba_art.dart' show ShibaArt;
+import '../../core/data/default_categories.dart';
+import '../../core/services/app_lock.dart';
+import '../../core/services/app_sync.dart';
+import '../../core/services/native_bridge.dart';
+import '../../core/services/reminder_service.dart';
+import '../lock/pin_setup_screen.dart';
+import '../planning/budget_screen.dart';
+import '../planning/categories_screen.dart';
+import '../planning/recurring_screen.dart';
+import 'accessory_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onHomeTap;
@@ -47,7 +58,10 @@ class ProfileScreenState extends State<ProfileScreen> {
   double _monthlyBudget = 5000000.0;
 
   // Toggle Preferences
-  bool _isBiometricEnabled = true;
+  bool _biometricAvailable = false;
+  bool _notifEnabled = false;
+  int _notifHour = ReminderService.defaultHour;
+  bool _widgetAmounts = false;
   bool _isBudgetAlertEnabled = true;
   bool _isHapticsEnabled = true;
 
@@ -76,6 +90,11 @@ class ProfileScreenState extends State<ProfileScreen> {
       final allTx = await DbHelper.instance.getAllTransactions();
       final lastBackupStr = await DbHelper.instance.getSetting('last_backup_at');
       final hasSafetyCopy = await BackupService.instance.hasSafetyCopy();
+      final biometricAvailable = await NativeBridge.biometricAvailable();
+      final notifEnabled = await ReminderService.isEnabled();
+      final notifHour = await ReminderService.hour();
+      final widgetAmounts =
+          await DbHelper.instance.getSetting('widget_amounts') == 'true';
 
       // Hitung pengeluaran bulan ini untuk skor budget
       final now = DateTime.now();
@@ -129,7 +148,10 @@ class ProfileScreenState extends State<ProfileScreen> {
           _currency = profile['currency'] ?? 'IDR (Rp)';
           _selectedTheme = AppTheme.themeNotifier.value;
           _salaryDay = int.tryParse(profile['salary_day'] ?? '25') ?? 25;
-          _isBiometricEnabled = profile['biometric_enabled'] != 'false';
+          _biometricAvailable = biometricAvailable;
+          _notifEnabled = notifEnabled;
+          _notifHour = notifHour;
+          _widgetAmounts = widgetAmounts;
           _isBudgetAlertEnabled = profile['budget_alert_enabled'] != 'false';
           _isHapticsEnabled = profile['haptics_enabled'] != 'false';
           _monthlyBudget = budget;
@@ -145,6 +167,111 @@ class ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Widget _chevron() =>
+      Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint);
+
+  Future<void> _open(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) loadData();
+  }
+
+  // --- Kunci aplikasi ---
+  Future<void> _pinTask(PinTask task) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => PinSetupScreen(task: task)),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {});
+    AppSync.run();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(switch (task) {
+          PinTask.create => AppStrings.t('lock.on'),
+          PinTask.change => AppStrings.t('lock.changed'),
+          PinTask.disable => AppStrings.t('lock.off'),
+        }),
+        backgroundColor: AppColors.primary,
+      ),
+    );
+  }
+
+  List<Widget> _lockTiles() {
+    final lock = AppLock.instance;
+    return [
+      _buildSwitchTile(
+        icon: Icons.lock_outline_rounded,
+        title: AppStrings.t('lock.setting'),
+        subtitle: AppStrings.t('lock.setting_sub'),
+        value: lock.enabled,
+        onChanged: (val) => _pinTask(val ? PinTask.create : PinTask.disable),
+      ),
+      if (lock.enabled) ...[
+        if (_biometricAvailable)
+          _buildSwitchTile(
+            icon: Icons.fingerprint_rounded,
+            title: AppStrings.t('lock.biometric'),
+            subtitle: AppStrings.t('lock.biometric_sub'),
+            value: lock.biometricEnabled,
+            onChanged: (val) async {
+              await lock.setBiometric(val);
+              if (mounted) setState(() {});
+            },
+          ),
+        _buildSettingsTile(
+          icon: Icons.password_rounded,
+          title: AppStrings.t('lock.change'),
+          subtitle: AppStrings.t('lock.change_sub'),
+          onTap: () => _pinTask(PinTask.change),
+          trailing: _chevron(),
+        ),
+        if (NativeBridge.isAndroid)
+          _buildSwitchTile(
+            icon: Icons.widgets_outlined,
+            title: AppStrings.t('lock.widget'),
+            subtitle: AppStrings.t('lock.widget_sub'),
+            value: _widgetAmounts,
+            onChanged: (val) async {
+              setState(() => _widgetAmounts = val);
+              await DbHelper.instance.setSetting('widget_amounts', '$val');
+              AppSync.run();
+            },
+          ),
+      ],
+    ];
+  }
+
+  // --- Notifikasi HP ---
+  Future<void> _toggleNotifications(bool val) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!val) {
+      await ReminderService.disable();
+      if (mounted) setState(() => _notifEnabled = false);
+      return;
+    }
+    final ok = await ReminderService.enable();
+    if (!mounted) return;
+    setState(() => _notifEnabled = ok);
+    if (ok) AppSync.run();
+    messenger.showSnackBar(
+      SnackBar(content: Text(AppStrings.t(ok ? 'push.on' : 'push.denied'))),
+    );
+  }
+
+  Future<void> _pickNotifHour() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _notifHour, minute: 0),
+      helpText: AppStrings.t('push.hour_help'),
+    );
+    if (picked == null) return;
+    await DbHelper.instance.setSetting(ReminderService.hourKey, '${picked.hour}');
+    if (!mounted) return;
+    setState(() => _notifHour = picked.hour);
+    AppSync.run();
   }
 
   // --- Modal Edit Profil (Nama, Handle, Email) ---
@@ -163,7 +290,7 @@ class ProfileScreenState extends State<ProfileScreen> {
             Icon(Icons.edit_note_rounded, color: AppColors.primary),
             const SizedBox(width: 8),
             Text(
-              'Edit Profil Pengguna',
+              AppStrings.pick('Ubah Profil', 'Edit profile'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -179,7 +306,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               TextField(
                 controller: nameCtrl,
                 decoration: InputDecoration(
-                  labelText: 'Nama Lengkap',
+                  labelText: AppStrings.pick('Nama', 'Name'),
                   filled: true,
                   fillColor: AppColors.cardSurface,
                   border: OutlineInputBorder(
@@ -221,7 +348,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+            child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -247,14 +374,14 @@ class ProfileScreenState extends State<ProfileScreen> {
                 if (mounted) {
                   messenger.showSnackBar(
                     SnackBar(
-                      content: Text('Profil berhasil diperbarui!'),
+                      content: Text(AppStrings.pick('Profil berhasil diperbarui!', 'Profile updated')),
                       backgroundColor: AppColors.primary,
                     ),
                   );
                 }
               }
             },
-            child: const Text('Simpan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(AppStrings.pick('Simpan', 'Save'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -307,7 +434,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Batas Anggaran Bulanan',
+                        AppStrings.pick('Budget Bulanan', 'Monthly budget'),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -325,7 +452,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Tetapkan batas limit belanja bulanan. FinLix akan memberikan indikator visual saat mendekati batas ini.',
+                    AppStrings.pick('Tentukan batas belanja tiap bulan. FinLix memberi tahu saat kamu mendekatinya.', 'Set how much you want to spend at most each month. FinLix warns you as you get close.'),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textMuted,
@@ -389,7 +516,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               )
                             : Icon(Icons.attach_money_rounded, color: AppColors.primary),
-                      labelText: 'Nominal Batas Anggaran',
+                      labelText: AppStrings.pick('Nominal budget', 'Budget amount'),
                       filled: true,
                       fillColor: AppColors.cardSurface,
                       border: OutlineInputBorder(
@@ -421,15 +548,15 @@ class ProfileScreenState extends State<ProfileScreen> {
                           if (mounted) {
                             messenger.showSnackBar(
                               SnackBar(
-                                content: Text('Batas anggaran bulanan berhasil disimpan: ${AppFormatters.formatCurrency(parsed)}!'),
+                                content: Text(AppStrings.pick('Budget bulanan disimpan: ${AppFormatters.formatCurrency(parsed)}', 'Monthly budget saved: ${AppFormatters.formatCurrency(parsed)}')),
                                 backgroundColor: AppColors.primary,
                               ),
                             );
                           }
                         }
                       },
-                      child: const Text(
-                        'Simpan Anggaran',
+                      child: Text(
+                        AppStrings.pick('Simpan Budget', 'Save budget'),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -507,16 +634,16 @@ class ProfileScreenState extends State<ProfileScreen> {
     final themes = [
       {
         'code': 'warm_peach',
-        'title': 'Warm Peach (Terang)',
-        'desc': 'Nuansa hangat krem & peach alami untuk kenyamanan mata (Bawaan)',
+        'title': AppStrings.pick('Terang', 'Light'),
+        'desc': AppStrings.pick('Krem dan aprikot yang hangat', 'Warm cream and peach'),
         'color': const Color(0xFFFFB5A2),
         'bg': AppColors.peachAccentBg,
         'icon': Icons.light_mode_rounded,
       },
       {
         'code': 'dark',
-        'title': 'Tema Gelap (Dark Mode)',
-        'desc': 'Nuansa gelap elegan yang hemat daya dan ramah di malam hari',
+        'title': AppStrings.pick('Gelap', 'Dark'),
+        'desc': AppStrings.pick('Lebih nyaman di malam hari', 'Easier on the eyes at night'),
         'color': const Color(0xFF38B281),
         'bg': const Color(0xFF1E2421),
         'icon': Icons.dark_mode_rounded,
@@ -553,7 +680,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 18),
               Text(
-                'Pilih Tema Tampilan',
+                AppStrings.pick('Pilih Tema', 'Choose a theme'),
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -562,7 +689,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Sesuaikan nuansa visual antarmuka FinLix dengan kenyamanan pandangan Anda.',
+                AppStrings.pick('Bulu shibanya ikut berganti.', 'Your shiba changes its coat too.'),
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
               const SizedBox(height: 18),
@@ -595,7 +722,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                             });
                             messenger.showSnackBar(
                               SnackBar(
-                                content: Text('Tema $title aktif!'),
+                                content: Text(AppStrings.pick('Tema $title aktif', '$title theme is on')),
                                 duration: const Duration(seconds: 2),
                                 backgroundColor: AppColors.primary,
                               ),
@@ -666,8 +793,8 @@ class ProfileScreenState extends State<ProfileScreen> {
   // --- Modal Pemilih Mata Uang Utama ---
   void _showCurrencyPicker() {
     final currencies = [
-      {'code': 'IDR (Rp)', 'desc': 'Rupiah Indonesia (Default)'},
-      {'code': 'USD (\$)', 'desc': 'Dolar Amerika Serikat'},
+      {'code': 'IDR (Rp)', 'desc': AppStrings.pick('Rupiah Indonesia', 'Indonesian rupiah')},
+      {'code': 'USD (\$)', 'desc': AppStrings.pick('Dolar Amerika Serikat', 'US dollar')},
     ];
 
     showModalBottomSheet(
@@ -700,7 +827,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 18),
               Text(
-                'Pilih Mata Uang Utama',
+                AppStrings.pick('Pilih Mata Uang', 'Choose a currency'),
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -709,7 +836,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Mata uang default yang digunakan untuk menampilkan laporan saldo dan transaksi.',
+                AppStrings.pick('Dipakai untuk semua nominal di aplikasi.', 'Used for every amount in the app.'),
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
               const SizedBox(height: 14),
@@ -786,8 +913,8 @@ class ProfileScreenState extends State<ProfileScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Konversi Mata Uang',
+        title: Text(
+          AppStrings.pick('Konversi Mata Uang', 'Convert currency'),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         content: Column(
@@ -795,7 +922,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Seluruh nominal (transaksi, kantong tabungan, dan anggaran) akan dikonversi dari $_currency ke $selectedCode.',
+              AppStrings.pick('Seluruh nominal (transaksi, pot, dan budget) akan dikonversi dari $_currency ke $selectedCode.', 'Every amount (transactions, pots, budgets) will be converted from $_currency to $selectedCode.'),
               style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.35),
             ),
             const SizedBox(height: 14),
@@ -804,7 +931,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: InputDecoration(
-                labelText: 'Kurs: 1 USD = Rp',
+                labelText: AppStrings.pick('Kurs: 1 USD = Rp', 'Rate: 1 USD = Rp'),
                 filled: true,
                 fillColor: AppColors.cardSurfaceAlt,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -812,7 +939,7 @@ class ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Hasil dibulatkan, jadi bolak-balik mengganti mata uang bisa menimbulkan selisih kecil.',
+              AppStrings.pick('Hasil dibulatkan, jadi bolak-balik mengganti mata uang bisa menimbulkan selisih kecil.', 'Results are rounded, so switching back and forth can leave small differences.'),
               style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ],
@@ -820,7 +947,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+            child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -829,7 +956,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Konversi'),
+            child: Text(AppStrings.pick('Konversi', 'Convert')),
           ),
         ],
       ),
@@ -840,7 +967,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     final rate = double.tryParse(rateCtrl.text.trim());
     if (rate == null || rate <= 0) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Kurs tidak valid, mata uang tidak diubah')),
+        SnackBar(content: Text(AppStrings.pick('Kurs tidak valid, mata uang tidak diubah', 'Invalid rate, currency not changed'))),
       );
       return;
     }
@@ -854,7 +981,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     if (mounted) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Mata uang diubah ke $selectedCode dan seluruh nominal dikonversi'),
+          content: Text(AppStrings.pick('Mata uang diubah ke $selectedCode dan seluruh nominal dikonversi', 'Currency changed to $selectedCode and all amounts converted')),
           backgroundColor: AppColors.primary,
           duration: const Duration(seconds: 3),
         ),
@@ -897,7 +1024,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Awal Periode / Tanggal Gajian',
+                  AppStrings.pick('Tanggal Gajian', 'Payday'),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -906,7 +1033,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Siklus perhitungan anggaran bulanan akan di-reset pada tanggal yang Anda tentukan.',
+                  AppStrings.pick('Budget bulanan dimulai lagi dari tanggal ini.', 'Your monthly budget starts over on this day.'),
                   style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 16),
@@ -916,7 +1043,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                   children: days.map((day) {
                     final isSelected = _salaryDay == day;
                     return ChoiceChip(
-                      label: Text('Tanggal $day'),
+                      label: Text(AppStrings.pick('Tanggal $day', 'Day $day')),
                       selected: isSelected,
                       selectedColor: AppColors.mintAccentBg,
                       backgroundColor: AppColors.cardSurface,
@@ -940,7 +1067,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           if (mounted) {
                             messenger.showSnackBar(
                               SnackBar(
-                                content: Text('Siklus gajian diatur ke tanggal $day tiap bulan.'),
+                                content: Text(AppStrings.pick('Tanggal gajian diatur ke tanggal $day.', 'Payday set to day $day of each month.')),
                                 backgroundColor: AppColors.primary,
                               ),
                             );
@@ -959,87 +1086,10 @@ class ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // --- Modal Ganti PIN Keamanan ---
-  void _showChangePinDialog() {
-    final pinCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Row(
-          children: [
-            Icon(Icons.lock_outline_rounded, color: AppColors.primary),
-            const SizedBox(width: 8),
-            const Text(
-              'Ganti PIN Keamanan',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Masukkan 6 angka PIN baru untuk memproteksi dompet FinLix Anda saat dibuka:',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: pinCtrl,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              maxLength: 6,
-              decoration: InputDecoration(
-                prefixIcon: Icon(Icons.pin_rounded, color: AppColors.primary),
-                labelText: 'PIN 6 Digit',
-                filled: true,
-                fillColor: AppColors.cardSurface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: AppColors.borderSubtle),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () async {
-              if (pinCtrl.text.trim().length == 6) {
-                final messenger = ScaffoldMessenger.of(context);
-                await DbHelper.instance.setSetting('user_pin', pinCtrl.text.trim());
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (mounted) {
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text('PIN keamanan 6 digit berhasil diaktifkan!'),
-                      backgroundColor: AppColors.primary,
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text('Simpan PIN', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
   // --- Modal Backup & Ekspor Data ---
   void _showExportDataModal() {
     final lastBackupText = _lastBackupAt == null
-        ? 'Belum pernah'
+        ? AppStrings.pick('Belum pernah', 'Never')
         : DateFormat('d MMM yyyy, HH:mm').format(_lastBackupAt!);
 
     showModalBottomSheet(
@@ -1077,7 +1127,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                     Icon(Icons.file_download_outlined, color: AppColors.primary, size: 24),
                     const SizedBox(width: 8),
                     Text(
-                      'Backup & Ekspor Data',
+                      AppStrings.pick('Backup & Ekspor', 'Backup & export'),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -1088,7 +1138,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Data hanya tersimpan di HP ini. Simpan file backup secara rutin dan pindahkan ke tempat lain (Drive, laptop) agar aman bila HP rusak atau hilang.',
+                  AppStrings.pick('Data hanya tersimpan di HP ini. Simpan backup secara rutin dan pindahkan ke tempat lain (Drive, laptop) agar aman bila HP rusak atau hilang. PIN tidak ikut disimpan.', 'Your data lives only on this phone. Save a backup regularly and keep it somewhere else (Drive, laptop) in case the phone breaks or gets lost. Your PIN is never included.'),
                   style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, height: 1.3),
                 ),
                 const SizedBox(height: 16),
@@ -1101,11 +1151,11 @@ class ProfileScreenState extends State<ProfileScreen> {
                   ),
                   child: Column(
                     children: [
-                      _buildBackupInfoRow('Total transaksi', '$_totalTransactionsCount data'),
+                      _buildBackupInfoRow(AppStrings.pick('Total transaksi', 'Transactions'), AppStrings.pick('$_totalTransactionsCount', '$_totalTransactionsCount')),
                       const SizedBox(height: 6),
-                      _buildBackupInfoRow('Kantong tabungan', '$_activePotsCount kantong'),
+                      _buildBackupInfoRow(AppStrings.pick('Pot tabungan', 'Savings pots'), AppStrings.pick('$_activePotsCount', '$_activePotsCount')),
                       const SizedBox(height: 6),
-                      _buildBackupInfoRow('Backup terakhir', lastBackupText),
+                      _buildBackupInfoRow(AppStrings.pick('Backup terakhir', 'Last backup'), lastBackupText),
                     ],
                   ),
                 ),
@@ -1120,8 +1170,8 @@ class ProfileScreenState extends State<ProfileScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                     icon: const Icon(Icons.save_alt_rounded, size: 20),
-                    label: const Text(
-                      'Simpan Backup (JSON)',
+                    label: Text(
+                      AppStrings.pick('Simpan Backup (JSON)', 'Save backup (JSON)'),
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     onPressed: () => _runBackup(ctx),
@@ -1138,8 +1188,8 @@ class ProfileScreenState extends State<ProfileScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                     icon: const Icon(Icons.restore_rounded, size: 20),
-                    label: const Text(
-                      'Pulihkan dari Backup',
+                    label: Text(
+                      AppStrings.pick('Pulihkan dari Backup', 'Restore from backup'),
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     onPressed: () => _runRestore(ctx),
@@ -1156,8 +1206,8 @@ class ProfileScreenState extends State<ProfileScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                     icon: const Icon(Icons.table_chart_outlined, size: 20),
-                    label: const Text(
-                      'Ekspor Transaksi (CSV)',
+                    label: Text(
+                      AppStrings.pick('Ekspor Transaksi (CSV)', 'Export transactions (CSV)'),
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     onPressed: () => _runCsvExport(ctx),
@@ -1169,7 +1219,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                     child: TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: AppColors.expense),
                       icon: const Icon(Icons.undo_rounded, size: 18),
-                      label: const Text('Batalkan Pemulihan Terakhir'),
+                      label: Text(AppStrings.pick('Batalkan Pemulihan Terakhir', 'Undo last restore')),
                       onPressed: () => _runUndoRestore(ctx),
                     ),
                   ),
@@ -1211,9 +1261,9 @@ class ProfileScreenState extends State<ProfileScreen> {
       final saved = await BackupService.instance.saveBackupFile();
       if (!saved) return;
       if (mounted) await loadData();
-      _showResultSnack(messenger, 'Backup berhasil disimpan');
+      _showResultSnack(messenger, AppStrings.pick('Backup berhasil disimpan', 'Backup saved'));
     } catch (e) {
-      _showResultSnack(messenger, 'Gagal menyimpan backup: $e', isError: true);
+      _showResultSnack(messenger, AppStrings.pick('Gagal menyimpan backup: $e', 'Could not save the backup: $e'), isError: true);
     }
   }
 
@@ -1222,9 +1272,9 @@ class ProfileScreenState extends State<ProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final saved = await BackupService.instance.saveTransactionsCsv();
-      if (saved) _showResultSnack(messenger, 'File CSV berhasil disimpan');
+      if (saved) _showResultSnack(messenger, AppStrings.pick('File CSV berhasil disimpan', 'CSV file saved'));
     } catch (e) {
-      _showResultSnack(messenger, 'Gagal mengekspor CSV: $e', isError: true);
+      _showResultSnack(messenger, AppStrings.pick('Gagal mengekspor CSV: $e', 'Could not export CSV: $e'), isError: true);
     }
   }
 
@@ -1243,7 +1293,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     final backup = preview;
 
     final exportedText = backup.exportedAt == null
-        ? 'tidak diketahui'
+        ? AppStrings.pick('tidak diketahui', 'unknown')
         : DateFormat('d MMM yyyy, HH:mm').format(backup.exportedAt!);
 
     final confirmed = await showDialog<bool>(
@@ -1251,20 +1301,23 @@ class ProfileScreenState extends State<ProfileScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Pulihkan Backup?',
+        title: Text(
+          AppStrings.pick('Pulihkan Backup?', 'Restore this backup?'),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         content: Text(
-          'Backup tanggal $exportedText berisi ${backup.transactionCount} transaksi dan ${backup.goalCount} kantong tabungan.\n\n'
-          'SEMUA data di aplikasi saat ini akan diganti dengan isi backup ini. '
-          'Data saat ini disimpan sementara, jadi pemulihan masih bisa dibatalkan lewat menu Backup.',
+          AppStrings.pick(
+            'Backup tanggal $exportedText berisi ${backup.transactionCount} transaksi dan ${backup.goalCount} pot tabungan.\n\n'
+                'SEMUA data saat ini akan diganti. Data lama disimpan sementara, jadi pemulihan masih bisa dibatalkan lewat menu Backup.',
+            'The backup from $exportedText has ${backup.transactionCount} transactions and ${backup.goalCount} savings pots.\n\n'
+                'ALL current data will be replaced. The old data is kept for now, so you can still undo this from the Backup menu.',
+          ),
           style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.35),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+            child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1273,7 +1326,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ya, Pulihkan'),
+            child: Text(AppStrings.pick('Ya, Pulihkan', 'Restore')),
           ),
         ],
       ),
@@ -1283,7 +1336,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     try {
       await BackupService.instance.restore(backup);
       if (mounted) await loadData();
-      _showResultSnack(messenger, 'Data berhasil dipulihkan dari backup');
+      _showResultSnack(messenger, AppStrings.pick('Data berhasil dipulihkan dari backup', 'Data restored from the backup'));
     } catch (e) {
       _showResultSnack(messenger, '$e', isError: true);
     }
@@ -1298,18 +1351,18 @@ class ProfileScreenState extends State<ProfileScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Batalkan Pemulihan?',
+        title: Text(
+          AppStrings.pick('Batalkan Pemulihan?', 'Undo the restore?'),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         content: Text(
-          'Data akan dikembalikan ke kondisi sebelum pemulihan backup terakhir.',
+          AppStrings.pick('Data akan dikembalikan ke kondisi sebelum pemulihan backup terakhir.', 'Your data goes back to how it was before the last restore.'),
           style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.35),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+            child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1318,7 +1371,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ya, Kembalikan'),
+            child: Text(AppStrings.pick('Ya, Kembalikan', 'Undo restore')),
           ),
         ],
       ),
@@ -1328,7 +1381,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     try {
       await BackupService.instance.undoLastRestore();
       if (mounted) await loadData();
-      _showResultSnack(messenger, 'Data dikembalikan ke kondisi sebelum pemulihan');
+      _showResultSnack(messenger, AppStrings.pick('Data dikembalikan ke kondisi sebelum pemulihan', 'Data is back to how it was before the restore'));
     } catch (e) {
       _showResultSnack(messenger, '$e', isError: true);
     }
@@ -1366,7 +1419,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 Icon(Icons.help_outline_rounded, color: AppColors.primary),
                 SizedBox(width: 8),
                 Text(
-                  'Pusat Bantuan & FAQ',
+                  AppStrings.pick('Bantuan', 'Help'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
               ],
@@ -1375,22 +1428,22 @@ class ProfileScreenState extends State<ProfileScreen> {
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(),
-                children: const [
+                children: [
                   _FaqTile(
-                    question: 'Bagaimana cara mengatur batas anggaran bulanan?',
-                    answer: 'Buka tab Profile > Pengaturan Finansial > Batas Anggaran Bulanan. Pilih nominal cepat atau ketik target budget bulanan yang Anda inginkan.',
+                    question: AppStrings.pick('Bagaimana "Aman dipakai hari ini" dihitung?', 'How does "safe to spend today" work?'),
+                    answer: AppStrings.pick('Sisa budget bulanan dikurangi tagihan berulang yang belum jatuh tempo, lalu dibagi jumlah hari sampai gajian.', 'What is left of your monthly budget, minus recurring bills still to come, divided by the days until payday.'),
                   ),
                   _FaqTile(
-                    question: 'Apakah data FinLix aman?',
-                    answer: 'Sangat aman! FinLix menggunakan pendekatan Offline-First dengan database SQLite lokal. Tidak ada data pribadi atau nominal saldo Anda yang dikirim ke server luar.',
+                    question: AppStrings.pick('Apakah datanya aman?', 'Is my data safe?'),
+                    answer: AppStrings.pick('Semua tersimpan di HP ini dan tidak dikirim ke server mana pun. Nyalakan kunci aplikasi supaya orang lain tidak bisa membukanya. File backup tidak dienkripsi, jadi simpan di tempat pribadi.', 'Everything stays on this phone and nothing is sent to a server. Turn on the app lock so others cannot open it. Backup files are not encrypted, so keep them somewhere private.'),
                   ),
                   _FaqTile(
-                    question: 'Bagaimana cara kerja Kantong (Pots)?',
-                    answer: 'Kantong memungkinkan Anda menyisihkan dana untuk tujuan khusus (misal liburan atau dana darurat) terpisah dari saldo harian.',
+                    question: AppStrings.pick('Bagaimana cara kerja Pot?', 'How do pots work?'),
+                    answer: AppStrings.pick('Pot menyisihkan uang untuk tujuan tertentu, misalnya liburan atau dana darurat. Top-up dicatat sebagai pengeluaran dari dompet yang kamu pilih.', 'A pot sets money aside for a goal such as a trip or an emergency fund. A top-up is recorded as spending from the wallet you choose.'),
                   ),
                   _FaqTile(
-                    question: 'Apakah saya bisa mengubah tanggal siklus gajian?',
-                    answer: 'Bisa! Buka opsi "Awal Periode / Gajian" di profil Anda, lalu tentukan tanggal gajian Anda untuk me-reset grafik bulanan secara otomatis.',
+                    question: AppStrings.pick('Bagaimana kalau lupa PIN?', 'What if I forget my PIN?'),
+                    answer: AppStrings.pick('PIN tidak bisa dipulihkan. Hapus data aplikasi dari Setelan Android, lalu pulihkan dari backup. Karena itu backup rutin penting.', 'The PIN cannot be recovered. Clear the app data in Android settings, then restore from a backup. That is why regular backups matter.'),
                   ),
                 ],
               ),
@@ -1412,11 +1465,14 @@ class ProfileScreenState extends State<ProfileScreen> {
           children: [
             Icon(Icons.shield_outlined, color: AppColors.primary),
             const SizedBox(width: 8),
-            const Text('Kebijakan Privasi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+            Text(AppStrings.pick('Privasi', 'Privacy'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
           ],
         ),
         content: Text(
-          'FinLix dibangun dengan prinsip Privasi Mutlak (Zero-Knowledge / Offline-First). Seluruh data keuangan, transaksi, dan target kantong disimpan secara eksklusif pada penyimpanan lokal perangkat Anda via SQLite.\n\nKami tidak melacak riwayat transaksi Anda atau menjual data kepada pihak ketiga.',
+          AppStrings.pick(
+            'Semua catatan keuanganmu hanya disimpan di HP ini. FinLix tidak punya server, tidak meminta akun, dan tidak mengirim data ke siapa pun.\n\nData keluar dari HP hanya kalau kamu sendiri menyimpan file backup, CSV, atau gambar rekap.',
+            'All your records are stored only on this phone. FinLix has no server, needs no account, and sends data to no one.\n\nData leaves the phone only when you save a backup, CSV, or recap image yourself.',
+          ),
           style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.onSurfaceVariant),
         ),
         actions: [
@@ -1426,7 +1482,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Mengerti', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(AppStrings.pick('Mengerti', 'Got it'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1441,20 +1497,23 @@ class ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Row(
-          children: const [
+          children: [
             Icon(Icons.restart_alt_rounded, color: Color(0xFFC05621)),
             SizedBox(width: 8),
-            Text('Reset Semua Data?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+            Text(AppStrings.pick('Hapus Semua Data?', 'Erase all data?'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
           ],
         ),
         content: Text(
-          'Tindakan ini akan menghapus seluruh catatan transaksi, kantong tabungan impian, dan mengembalikan setelan aplikasi ke kondisi awal seperti baru diinstal.\n\nApakah Anda yakin ingin melanjutkan?',
+          AppStrings.pick(
+            'Semua transaksi, dompet, pot, kategori, jadwal berulang, PIN, dan pengaturan akan dihapus. Ini tidak bisa dibatalkan. Simpan backup dulu bila masih ragu.',
+            'All transactions, wallets, pots, categories, recurring items, your PIN, and settings will be erased. This cannot be undone. Save a backup first if you are unsure.',
+          ),
           style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.35),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+            child: Text(AppStrings.pick('Batal', 'Cancel'), style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1465,6 +1524,10 @@ class ProfileScreenState extends State<ProfileScreen> {
               final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(ctx);
               await DbHelper.instance.resetAllData();
+              await AppLock.instance.disable();
+              await AppStrings.setLanguage(AppStrings.language);
+              DefaultCategories.setCustom(const []);
+              ShibaArt.accessory.value = 'none';
               AppFormatters.setCurrency('IDR (Rp)');
               await AppTheme.setTheme('warm_peach');
               setState(() => _selectedTheme = 'warm_peach');
@@ -1472,57 +1535,13 @@ class ProfileScreenState extends State<ProfileScreen> {
               if (mounted) {
                 messenger.showSnackBar(
                   SnackBar(
-                    content: Text('Seluruh data akun berhasil di-reset ke kondisi awal!'),
+                    content: Text(AppStrings.pick('Semua data sudah dihapus', 'All data erased')),
                     backgroundColor: AppColors.primary,
                   ),
                 );
               }
             },
-            child: const Text('Ya, Reset Data', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- Modal Konfirmasi Keluar / Reset ---
-  void _showLogoutDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Row(
-          children: [
-            Icon(Icons.logout_rounded, color: AppColors.expense),
-            SizedBox(width: 8),
-            Text('Keluar Akun FinLix?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-          ],
-        ),
-        content: Text(
-          'Sesi profil aktif Anda akan ditutup. Tenang saja, semua catatan transaksi dan tabungan SQLite tetap aman tersimpan di perangkat ini.',
-          style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.3),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Batal', style: TextStyle(color: AppColors.textMuted)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Berhasil keluar dari akun lokal.'),
-                  backgroundColor: AppColors.expense,
-                ),
-              );
-            },
-            child: const Text('Keluar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(AppStrings.pick('Ya, Hapus', 'Erase'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1585,71 +1604,32 @@ class ProfileScreenState extends State<ProfileScreen> {
                       _buildUserProfileCard(),
                       const SizedBox(height: 12),
 
-                      // Membership Banner Card
-                      _buildMembershipBanner(),
-                      const SizedBox(height: 20),
-
                       // Section 1: AKUN & KEAMANAN
-                      _buildSectionTitle('AKUN & KEAMANAN'),
+                      _buildSectionTitle(AppStrings.pick('PROFIL & KEAMANAN', 'PROFILE & SECURITY')),
                       const SizedBox(height: 8),
                       _buildGroupCard([
                         _buildSettingsTile(
                           icon: Icons.mail_outline_rounded,
-                          title: 'Email Terdaftar',
-                          subtitle: _userEmail,
+                          title: AppStrings.pick('Email', 'Email'),
+                          subtitle: _userEmail.isEmpty
+                              ? AppStrings.pick('Belum diisi', 'Not set')
+                              : _userEmail,
                           onTap: _showEditProfileDialog,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppColors.mintAccentBg,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  'Terverifikasi',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
-                            ],
-                          ),
+                          trailing: _chevron(),
                         ),
-                        _buildSwitchTile(
-                          icon: Icons.fingerprint_rounded,
-                          title: 'Kunci Biometrik / Face ID',
-                          subtitle: 'Amankan dompet saat dibuka',
-                          value: _isBiometricEnabled,
-                          onChanged: (val) async {
-                            setState(() => _isBiometricEnabled = val);
-                            await DbHelper.instance.setSetting('biometric_enabled', val.toString());
-                          },
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.password_rounded,
-                          title: 'Ganti PIN FinLix',
-                          subtitle: '6 digit keamanan transaksi',
-                          onTap: _showChangePinDialog,
-                          trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
-                        ),
+                        ..._lockTiles(),
                       ]),
                       const SizedBox(height: 20),
 
                       // Section 2: PENGATURAN FINANSIAL
-                      _buildSectionTitle('PENGATURAN FINANSIAL'),
+                      _buildSectionTitle(AppStrings.pick('KEUANGAN', 'MONEY')),
                       const SizedBox(height: 8),
                       _buildGroupCard([
                         // Batas Anggaran Bulanan
                         _buildSettingsTile(
                           icon: Icons.savings_outlined,
-                          title: 'Batas Anggaran Bulanan',
-                          subtitle: 'Target maksimal belanja per bulan',
+                          title: AppStrings.pick('Budget Bulanan', 'Monthly budget'),
+                          subtitle: AppStrings.pick('Batas belanja per bulan', 'The most you want to spend per month'),
                           onTap: _showMonthlyBudgetBottomSheet,
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1667,11 +1647,32 @@ class ProfileScreenState extends State<ProfileScreen> {
                             ],
                           ),
                         ),
+                        _buildSettingsTile(
+                          icon: Icons.pie_chart_outline_rounded,
+                          title: AppStrings.t('budget.per_category'),
+                          subtitle: AppStrings.t('budget.tile_sub'),
+                          onTap: () => _open(const BudgetScreen()),
+                          trailing: _chevron(),
+                        ),
+                        _buildSettingsTile(
+                          icon: Icons.event_repeat_rounded,
+                          title: AppStrings.t('rec.title'),
+                          subtitle: AppStrings.t('rec.tile_sub'),
+                          onTap: () => _open(const RecurringScreen()),
+                          trailing: _chevron(),
+                        ),
+                        _buildSettingsTile(
+                          icon: Icons.category_outlined,
+                          title: AppStrings.t('cats.title'),
+                          subtitle: AppStrings.t('cats.tile_sub'),
+                          onTap: () => _open(const CategoriesScreen()),
+                          trailing: _chevron(),
+                        ),
                         // Mata Uang Utama
                         _buildSettingsTile(
                           icon: Icons.payments_outlined,
-                          title: 'Mata Uang Utama',
-                          subtitle: 'Format penulisan saldo',
+                          title: AppStrings.pick('Mata Uang', 'Currency'),
+                          subtitle: AppStrings.pick('Dipakai di semua nominal', 'Used for every amount'),
                           onTap: _showCurrencyPicker,
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1692,14 +1693,14 @@ class ProfileScreenState extends State<ProfileScreen> {
                         // Awal Periode / Gajian
                         _buildSettingsTile(
                           icon: Icons.calendar_month_outlined,
-                          title: 'Awal Periode / Gajian',
-                          subtitle: 'Reset anggaran bulanan',
+                          title: AppStrings.pick('Tanggal Gajian', 'Payday'),
+                          subtitle: AppStrings.pick('Budget mulai lagi dari tanggal ini', 'When your budget starts over'),
                           onTap: _showSalaryDayPicker,
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                'Tgl $_salaryDay Tiap\nBulan',
+                                AppStrings.pick('Tgl $_salaryDay', 'Day $_salaryDay'),
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontSize: 11.5,
@@ -1713,10 +1714,32 @@ class ProfileScreenState extends State<ProfileScreen> {
                             ],
                           ),
                         ),
+                        if (NativeBridge.isAndroid)
+                          _buildSwitchTile(
+                            icon: Icons.notifications_none_rounded,
+                            title: AppStrings.t('push.setting'),
+                            subtitle: AppStrings.t('push.setting_sub'),
+                            value: _notifEnabled,
+                            onChanged: _toggleNotifications,
+                          ),
+                        if (NativeBridge.isAndroid && _notifEnabled)
+                          _buildSettingsTile(
+                            icon: Icons.schedule_rounded,
+                            title: AppStrings.t('push.hour'),
+                            subtitle: AppStrings.t('push.hour_sub'),
+                            onTap: _pickNotifHour,
+                            trailing: Text(
+                              '${_notifHour.toString().padLeft(2, '0')}:00',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.onSurface,
+                              ),
+                            ),
+                          ),
                         _buildSwitchTile(
                           icon: Icons.notifications_active_outlined,
-                          title: 'Peringatan Budget 80%',
-                          subtitle: 'Notif santai saat mendekati batas',
+                          title: AppStrings.pick('Peringatan Budget 80%', 'Budget warning at 80%'),
+                          subtitle: AppStrings.pick('Memberi tahu sebelum budget habis', 'Tells you before you run out'),
                           value: _isBudgetAlertEnabled,
                           onChanged: (val) async {
                             setState(() => _isBudgetAlertEnabled = val);
@@ -1727,13 +1750,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 20),
 
                       // Section 3: KUSTOMISASI & TAMPILAN
-                      _buildSectionTitle('KUSTOMISASI & TAMPILAN'),
+                      _buildSectionTitle(AppStrings.pick('TAMPILAN', 'LOOK & FEEL')),
                       const SizedBox(height: 8),
                       _buildGroupCard([
                         _buildSettingsTile(
                           icon: Icons.palette_outlined,
-                          title: 'Tema Aplikasi',
-                          subtitle: 'Nuansa visual antarmuka',
+                          title: AppStrings.pick('Tema', 'Theme'),
+                          subtitle: AppStrings.pick('Terang atau gelap', 'Light or dark'),
                           onTap: _showThemePicker,
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1766,7 +1789,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      _selectedTheme == 'dark' ? 'Tema\nGelap' : 'Warm\nPeach',
+                                      _selectedTheme == 'dark' ? AppStrings.pick('Gelap', 'Dark') : AppStrings.pick('Terang', 'Light'),
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
@@ -1783,6 +1806,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                               Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                             ],
                           ),
+                        ),
+                        _buildSettingsTile(
+                          icon: Icons.checkroom_rounded,
+                          title: AppStrings.t('acc.title'),
+                          subtitle: AppStrings.t('acc.tile_sub'),
+                          onTap: () => _open(const AccessoryScreen()),
+                          trailing: _chevron(),
                         ),
                         _buildSettingsTile(
                           icon: Icons.translate_rounded,
@@ -1829,8 +1859,8 @@ class ProfileScreenState extends State<ProfileScreen> {
                         ),
                         _buildSwitchTile(
                           icon: Icons.vibration_rounded,
-                          title: 'Sentuhan Haptik & Suara',
-                          subtitle: 'Sensasi klik koin kerikil',
+                          title: AppStrings.pick('Getaran', 'Haptics'),
+                          subtitle: AppStrings.pick('Getar halus saat disentuh', 'A light buzz when you tap'),
                           value: _isHapticsEnabled,
                           onChanged: (val) async {
                             setState(() => _isHapticsEnabled = val);
@@ -1842,27 +1872,27 @@ class ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 20),
 
                       // Section 4: DATA & BANTUAN
-                      _buildSectionTitle('DATA & BANTUAN'),
+                      _buildSectionTitle(AppStrings.pick('DATA & BANTUAN', 'DATA & HELP')),
                       const SizedBox(height: 8),
                       _buildGroupCard([
                         _buildSettingsTile(
                           icon: Icons.file_download_outlined,
-                          title: 'Backup & Ekspor Data',
-                          subtitle: 'Simpan, pulihkan & ekspor data',
+                          title: AppStrings.pick('Backup & Ekspor', 'Backup & export'),
+                          subtitle: AppStrings.pick('Simpan, pulihkan, ekspor', 'Save, restore, export'),
                           onTap: _showExportDataModal,
                           trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                         ),
                         _buildSettingsTile(
                           icon: Icons.help_outline_rounded,
-                          title: 'Pusat Bantuan & FAQ',
-                          subtitle: 'Panduan penggunaan & tips hemat',
+                          title: AppStrings.pick('Bantuan', 'Help'),
+                          subtitle: AppStrings.pick('Pertanyaan umum', 'Common questions'),
                           onTap: _showFaqModal,
                           trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                         ),
                         _buildSettingsTile(
                           icon: Icons.shield_outlined,
-                          title: 'Kebijakan Privasi',
-                          subtitle: 'Data tersimpan offline di HP ini',
+                          title: AppStrings.pick('Privasi', 'Privacy'),
+                          subtitle: AppStrings.pick('Data hanya ada di HP ini', 'Your data stays on this phone'),
                           onTap: _showPrivacyModal,
                           trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                         ),
@@ -1876,14 +1906,6 @@ class ProfileScreenState extends State<ProfileScreen> {
                         child: _buildResetButton(),
                       ),
                       const SizedBox(height: 12),
-
-                      // Keluar Akun Button
-                      InkWell(
-                        onTap: _showLogoutDialog,
-                        borderRadius: BorderRadius.circular(20),
-                        child: _buildLogoutButton(),
-                      ),
-                      const SizedBox(height: 16),
 
                       // Version & Footer Text
                       _buildFooterInfo(),
@@ -2088,60 +2110,6 @@ class ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildMembershipBanner() {
-    return GlassCard(
-      blur: false,
-      radius: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.star_rounded,
-              color: Color(0xFFE2A03F),
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'FinLix Plus Aktif',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Auto-kategorisasi & database offline SQLite',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 20,
-            color: AppColors.textFaint,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
@@ -2318,40 +2286,6 @@ class ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildLogoutButton() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.peachSoft,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFFFCCD0),
-          width: 1.2,
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.logout_rounded,
-            color: AppColors.expense,
-            size: 20,
-          ),
-          SizedBox(width: 8),
-          Text(
-            'Keluar Akun',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.expense,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildResetButton() {
     return Container(
       width: double.infinity,
@@ -2366,7 +2300,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: const [
+        children: [
           Icon(
             Icons.restart_alt_rounded,
             color: Color(0xFFC05621),
@@ -2374,7 +2308,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           ),
           SizedBox(width: 8),
           Text(
-            'Reset Data Akun',
+            AppStrings.pick('Hapus Semua Data', 'Erase all data'),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -2391,7 +2325,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           Text(
-            'FinLix v2.4.0 (Flutter Release)',
+            'FinLix 1.1.0',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,
@@ -2400,7 +2334,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           ),
           SizedBox(height: 3),
           Text(
-            'Dibuat dengan rasa tenang untuk finansialmu',
+            AppStrings.pick('Dibuat dengan rasa tenang untuk finansialmu', 'Made with care for your money'),
             style: TextStyle(
               fontSize: 11,
               color: AppColors.textFaint,

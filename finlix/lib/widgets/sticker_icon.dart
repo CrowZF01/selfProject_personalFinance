@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../core/art/sticker_art.dart';
+import '../core/data/default_categories.dart';
 import '../core/theme/app_theme.dart';
 
 /// Ikon stiker duotone FinLix: gambar SVG di atas wadah blob berwarna dengan tepi putih tebal.
 ///
-/// - `StickerIcon.category('cat_coffee')` untuk kategori bawaan.
+/// - `StickerIcon.category('cat_coffee')` untuk kategori bawaan atau buatan sendiri.
 /// - `StickerIcon('nav_home')` untuk kunci lain di [StickerArt.all] (navigasi/aksi); bila spec
 ///   tidak punya warna latar, hanya gambarnya yang ditampilkan.
 class StickerIcon extends StatelessWidget {
@@ -13,7 +14,9 @@ class StickerIcon extends StatelessWidget {
 
   factory StickerIcon.category(String categoryId, {Key? key, double size = 44}) {
     return StickerIcon(
-      StickerArt.categoryKey[categoryId] ?? 'shopping',
+      StickerArt.categoryKey[categoryId] ??
+          DefaultCategories.byId(categoryId)?.stickerKey ??
+          'shopping',
       key: key,
       size: size,
     );

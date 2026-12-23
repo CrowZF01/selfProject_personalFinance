@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/l10n/app_strings.dart';
 
 enum NotificationType {
   budgetAlert,
@@ -7,6 +8,16 @@ enum NotificationType {
   dailyReminder,
   smartInsight,
 }
+
+/// Nama kategori notifikasi sesuai bahasa aktif. Nilai aslinya (Indonesia) tetap dipakai sebagai kunci.
+String notificationTagLabel(String tag) => switch (tag) {
+      'Semua' => AppStrings.t('common.all'),
+      'Anggaran' => 'Budget',
+      'Tabungan' => 'Pot',
+      'Pengingat' => AppStrings.pick('Pengingat', 'Reminders'),
+      'Wawasan' => AppStrings.pick('Wawasan', 'Insights'),
+      _ => tag,
+    };
 
 class NotificationItem {
   final String id;
