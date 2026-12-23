@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/ambient_clock.dart';
 import '../core/utils/haptics.dart';
 import '../core/art/shiba_art.dart';
 import 'confetti_burst.dart';
@@ -51,14 +52,10 @@ enum _Act { hop, tilt, lean, shake, wag, jump }
 
 class _ReactiveShibaState extends State<ReactiveShiba>
     with TickerProviderStateMixin {
-  late final AnimationController _idle = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2800),
-  )..repeat();
-  late final AnimationController _wag = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  )..repeat();
+  /// Lama satu tarikan napas dan satu ayunan ekor pelan (detik).
+  static const double _breath = 2.8;
+  static const double _wag = 1.6;
+
   late final AnimationController _tap = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
@@ -166,8 +163,6 @@ class _ReactiveShibaState extends State<ReactiveShiba>
   void dispose() {
     _happyTimer?.cancel();
     _actTimer?.cancel();
-    _idle.dispose();
-    _wag.dispose();
     _tap.dispose();
     _act.dispose();
     super.dispose();
@@ -208,6 +203,8 @@ class _ReactiveShibaState extends State<ReactiveShiba>
 
   Widget _content(BuildContext context) {
     final dark = AppTheme.isDark;
+    final clock = AmbientClock.instance;
+    final movement = GlassCard.blurEnabled && AmbientClock.runsIn(context);
     final shownPose = _happy &&
             (widget.pose == ShibaPose.peek ||
                 widget.pose == ShibaPose.peekWorried ||
@@ -233,137 +230,139 @@ class _ReactiveShibaState extends State<ReactiveShiba>
       child: SizedBox(
         width: widget.size,
         height: h,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_idle, _tap, _act, _wag]),
-          child: layers == null
-              ? ShibaMascot(pose: shownPose, size: widget.size, outfit: widget.outfit)
-              : null,
-          builder: (context, child) {
-            final idle = math.sin(_idle.value * 2 * math.pi);
-            final t = _tap.value;
-            final a = _act.value;
-            final acting = _act.isAnimating;
-            final movement = GlassCard.blurEnabled;
+        // Geraknya tidak ikut menggambar ulang isi kartu di sekitarnya.
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_tap, _act, if (movement) clock]),
+            child: layers == null
+                ? ShibaMascot(pose: shownPose, size: widget.size, outfit: widget.outfit)
+                : null,
+            builder: (context, child) {
+              final idle = movement ? math.sin(clock.phase(_breath) * 2 * math.pi) : 0.0;
+              final t = _tap.value;
+              final a = _act.value;
+              final acting = _act.isAnimating;
 
-            var scale = _tap.isAnimating ? _bounce.transform(t) : 1.0;
-            var hop = 0.0;
-            var headAngle = 0.0;
-            var fastTail = _happy || _tap.isAnimating;
-            if (acting) {
-              switch (_kind) {
-                case _Act.hop:
-                  hop = math.sin(a * math.pi) * 12;
-                  scale *= 1 + math.sin(a * math.pi) * 0.05;
-                case _Act.tilt:
-                  headAngle = math.sin(a * math.pi) * 0.22;
-                case _Act.lean:
-                  // Miring, tahan sebentar, lalu tegak lagi.
-                  final k = (a < 0.5 ? a : 1 - a) / 0.2;
-                  headAngle = Curves.easeInOut.transform(k.clamp(0.0, 1.0)) * 0.16;
-                case _Act.shake:
-                  headAngle = math.sin(a * math.pi * 6) * 0.22 * (1 - a * 0.6);
-                case _Act.wag:
-                  fastTail = true;
-                case _Act.jump:
-                  // Tiga lompatan berturut-turut (tanpa berputar).
-                  final k = (a * 3) % 1.0;
-                  hop = math.sin(k * math.pi) * 16;
-                  scale *= 1 + math.sin(k * math.pi) * 0.04;
-                  fastTail = true;
+              var scale = _tap.isAnimating ? _bounce.transform(t) : 1.0;
+              var hop = 0.0;
+              var headAngle = 0.0;
+              var fastTail = _happy || _tap.isAnimating;
+              if (acting) {
+                switch (_kind) {
+                  case _Act.hop:
+                    hop = math.sin(a * math.pi) * 12;
+                    scale *= 1 + math.sin(a * math.pi) * 0.05;
+                  case _Act.tilt:
+                    headAngle = math.sin(a * math.pi) * 0.22;
+                  case _Act.lean:
+                    // Miring, tahan sebentar, lalu tegak lagi.
+                    final k = (a < 0.5 ? a : 1 - a) / 0.2;
+                    headAngle = Curves.easeInOut.transform(k.clamp(0.0, 1.0)) * 0.16;
+                  case _Act.shake:
+                    headAngle = math.sin(a * math.pi * 6) * 0.22 * (1 - a * 0.6);
+                  case _Act.wag:
+                    fastTail = true;
+                  case _Act.jump:
+                    // Tiga lompatan berturut-turut (tanpa berputar).
+                    final k = (a * 3) % 1.0;
+                    hop = math.sin(k * math.pi) * 16;
+                    scale *= 1 + math.sin(k * math.pi) * 0.04;
+                    fastTail = true;
+                }
               }
-            }
-            final tapWiggle = _tap.isAnimating
-                ? math.sin(t * math.pi * 5) * 0.12 * (1 - t)
-                : 0.0;
+              final tapWiggle = _tap.isAnimating
+                  ? math.sin(t * math.pi * 5) * 0.12 * (1 - t)
+                  : 0.0;
 
-            // Ekor: pelan saat tenang, cepat dan lebar saat senang.
-            final w = _wag.value * 2 * math.pi;
-            final tailAngle = !movement
-                ? 0.0
-                : sleepy
-                    ? 0.05 * math.sin(w)
-                    : fastTail
-                        ? 0.22 * math.sin(w * 5)
-                        : joyful
-                            ? 0.15 * math.sin(w * 4)
-                            : 0.10 * math.sin(w);
+              // Ekor: pelan saat tenang, cepat dan lebar saat senang.
+              final w = clock.phase(_wag) * 2 * math.pi;
+              final tailAngle = !movement
+                  ? 0.0
+                  : sleepy
+                      ? 0.05 * math.sin(w)
+                      : fastTail
+                          ? 0.22 * math.sin(w * 5)
+                          : joyful
+                              ? 0.15 * math.sin(w * 4)
+                              : 0.10 * math.sin(w);
 
-            final Widget body;
-            if (layers != null) {
-              body = SizedBox(
-                width: widget.size,
-                height: h,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Transform.rotate(
-                      angle: tailAngle,
-                      alignment: ShibaArt.tailPivot,
-                      child: layers[0],
-                    ),
-                    layers[1],
-                    Transform.rotate(
-                      angle: headAngle + tapWiggle * 0.6,
-                      alignment: ShibaArt.headPivot,
-                      child: layers[2],
-                    ),
-                  ],
-                ),
-              );
-            } else {
-              // Pose kepala saja: miring/geleng menggerakkan seluruh gambar dari bawah.
-              body = Transform.rotate(
-                angle: headAngle + tapWiggle,
-                alignment: Alignment.bottomCenter,
-                child: child,
-              );
-            }
-
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Transform.translate(
-                  offset: Offset(
-                    0,
-                    idle * 1.8 -
-                        hop -
-                        (_tap.isAnimating ? 6 * math.sin(t * math.pi) : 0),
+              final Widget body;
+              if (layers != null) {
+                body = SizedBox(
+                  width: widget.size,
+                  height: h,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Transform.rotate(
+                        angle: tailAngle,
+                        alignment: ShibaArt.tailPivot,
+                        child: layers[0],
+                      ),
+                      layers[1],
+                      Transform.rotate(
+                        angle: headAngle + tapWiggle * 0.6,
+                        alignment: ShibaArt.headPivot,
+                        child: layers[2],
+                      ),
+                    ],
                   ),
-                  child: Transform.rotate(
-                    angle: layers != null ? tapWiggle * 0.4 : 0,
-                    alignment: Alignment.bottomCenter,
-                    child: Transform.scale(
-                      scale: scale,
+                );
+              } else {
+                // Pose kepala saja: miring/geleng menggerakkan seluruh gambar dari bawah.
+                body = Transform.rotate(
+                  angle: headAngle + tapWiggle,
+                  alignment: Alignment.bottomCenter,
+                  child: child,
+                );
+              }
+
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Transform.translate(
+                    offset: Offset(
+                      0,
+                      idle * 1.8 -
+                          hop -
+                          (_tap.isAnimating ? 6 * math.sin(t * math.pi) : 0),
+                    ),
+                    child: Transform.rotate(
+                      angle: layers != null ? tapWiggle * 0.4 : 0,
                       alignment: Alignment.bottomCenter,
-                      child: body,
-                    ),
-                  ),
-                ),
-                if (sleepy && movement)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _ZzzPainter(
-                          phase: _idle.value,
-                          color: AppColors.accentOnSoft,
-                        ),
+                      child: Transform.scale(
+                        scale: scale,
+                        alignment: Alignment.bottomCenter,
+                        child: body,
                       ),
                     ),
                   ),
-                if (_tap.isAnimating)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _PawBurstPainter(
-                          t: t,
-                          color: AppColors.accent,
+                  if (sleepy && movement)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _ZzzPainter(
+                            phase: clock.phase(_breath),
+                            color: AppColors.accentOnSoft,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                  if (_tap.isAnimating)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _PawBurstPainter(
+                            t: t,
+                            color: AppColors.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

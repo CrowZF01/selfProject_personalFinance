@@ -5,6 +5,7 @@ import '../core/art/shiba_art.dart';
 import '../core/art/shiba_scene_art.dart';
 import '../core/logic/shiba_day.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/ambient_clock.dart';
 import 'glass_card.dart';
 import 'meadow_backdrop.dart';
 import 'reactive_shiba.dart';
@@ -36,44 +37,18 @@ class ShibaScene extends StatefulWidget {
   State<ShibaScene> createState() => _ShibaSceneState();
 }
 
-class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
+class _ShibaSceneState extends State<ShibaScene> {
   /// Tinggi tanah tempat benda berdiri.
   static const double _ground = 5;
 
-  late final AnimationController _loop = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 6),
-  );
-  late final AnimationController _drift = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 70),
-  );
+  /// Lama satu putaran gerak (detik).
+  static const double _period = 6;
 
-  @override
-  void initState() {
-    super.initState();
-    _syncMotion();
-  }
+  bool _moving = false;
 
-  @override
-  void didUpdateWidget(covariant ShibaScene old) {
-    super.didUpdateWidget(old);
-    _syncMotion();
-  }
-
-  void _syncMotion() {
-    for (final c in [_loop, _drift]) {
-      if (GlassCard.blurEnabled && !c.isAnimating) c.repeat();
-      if (!GlassCard.blurEnabled && c.isAnimating) c.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _loop.dispose();
-    _drift.dispose();
-    super.dispose();
-  }
+  AmbientClock get _clock => AmbientClock.instance;
+  Listenable get _ticks => _moving ? _clock : kAlwaysDismissedAnimation;
+  double get _loop => _moving ? _clock.phase(_period) : 0;
 
   Widget _svg(String svg, double width, double height) => SvgPicture.string(
         svg,
@@ -87,12 +62,13 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    _moving = GlassCard.blurEnabled && AmbientClock.runsIn(context);
     return ListenableBuilder(
       listenable: Listenable.merge([AppTheme.themeNotifier, ShibaArt.wearing]),
       builder: (context, _) => SizedBox(
         width: ShibaScene.width,
         height: ShibaScene.height,
-        child: _scene(),
+        child: RepaintBoundary(child: _scene()),
       ),
     );
   }
@@ -113,12 +89,13 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
                 width: 210,
                 height: 210 * ShibaScene.height / ShibaScene.width,
                 child: AnimatedBuilder(
-                  animation: _drift,
+                  animation: _ticks,
                   builder: (context, _) => CustomPaint(
                     painter: MeadowPainter(
                       part: part,
                       dark: AppTheme.isDark,
-                      drift: _drift.value,
+                      // Awan bergeser sangat pelan; cukup digambar ulang saat geserannya terlihat.
+                      drift: _moving ? (_clock.phase(70) * 1000).floor() / 1000 : 0,
                     ),
                   ),
                 ),
@@ -182,13 +159,13 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
                 left: x,
                 top: y,
                 child: AnimatedBuilder(
-                  animation: _loop,
+                  animation: _ticks,
                   builder: (context, child) {
-                    final p = (_loop.value * 3 + x / 100) % 1.0;
+                    final p = (_loop * 3 + x / 100) % 1.0;
                     return Opacity(
-                      opacity: _loop.isAnimating ? 1 - p : 1,
+                      opacity: _moving ? 1 - p : 1,
                       child: Transform.scale(
-                        scale: _loop.isAnimating ? 0.5 + 0.6 * Curves.easeOut.transform(p) : 1,
+                        scale: _moving ? 0.5 + 0.6 * Curves.easeOut.transform(p) : 1,
                         child: child,
                       ),
                     );
@@ -202,7 +179,7 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
 
   /// Sudut bergelombang: [turns] kali per putaran [_loop].
   double _sway(double amplitude, int turns) =>
-      _loop.isAnimating ? amplitude * math.sin(_loop.value * 2 * math.pi * turns) : 0;
+      _moving ? amplitude * math.sin(_loop * 2 * math.pi * turns) : 0;
 
   List<Widget> _eating() {
     final look = ShibaArt.look(dark: AppTheme.isDark);
@@ -219,7 +196,7 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
         width: dw,
         height: dh,
         child: AnimatedBuilder(
-          animation: _loop,
+          animation: _ticks,
           builder: (context, _) => Stack(
             clipBehavior: Clip.none,
             children: [
@@ -231,7 +208,7 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
               ),
               body,
               Transform.rotate(
-                angle: _loop.isAnimating ? -0.05 + _sway(0.05, 14) : 0,
+                angle: _moving ? -0.05 + _sway(0.05, 14) : 0,
                 alignment: ShibaSceneArt.standHeadPivot,
                 child: head,
               ),
@@ -258,14 +235,14 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
         width: dw,
         height: dh,
         child: AnimatedBuilder(
-          animation: _loop,
+          animation: _ticks,
           builder: (context, _) {
             // Dua lompatan kecil mengajak main, lalu bolanya berguling sedikit dan kembali.
-            final p = (_loop.value * 2) % 1.0;
-            final hop = !_loop.isAnimating || p < 0.72
+            final p = (_loop * 2) % 1.0;
+            final hop = !_moving || p < 0.72
                 ? 0.0
                 : math.sin((p - 0.72) / 0.14 * math.pi).abs() * 4;
-            final roll = !_loop.isAnimating || p < 0.3 || p > 0.7
+            final roll = !_moving || p < 0.3 || p > 0.7
                 ? 0.0
                 : math.sin((p - 0.3) / 0.4 * math.pi) * 5;
             return Stack(
@@ -311,18 +288,18 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
         width: dw,
         height: dh,
         child: AnimatedBuilder(
-          animation: _loop,
+          animation: _ticks,
           builder: (context, _) => Stack(
             clipBehavior: Clip.none,
             children: [
               Transform.scale(
-                scaleY: 1 + (_loop.isAnimating ? 0.018 + _sway(0.018, 2) : 0),
+                scaleY: 1 + (_moving ? 0.018 + _sway(0.018, 2) : 0),
                 alignment: ShibaSceneArt.curlPivot,
                 child: body,
               ),
               front,
-              if (_loop.isAnimating)
-                Positioned.fill(child: CustomPaint(painter: SleepLettersPainter(_loop.value * 2))),
+              if (_moving)
+                Positioned.fill(child: CustomPaint(painter: SleepLettersPainter(_loop * 2))),
             ],
           ),
         ),

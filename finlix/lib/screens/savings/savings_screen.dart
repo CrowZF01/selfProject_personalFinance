@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../core/art/sticker_art.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
@@ -602,7 +603,7 @@ class SavingsScreenState extends State<SavingsScreen> {
             progress: goal.progress,
             liquid: _jarColor(goal),
             size: 92,
-            child: Text(goal.emoji, style: const TextStyle(fontSize: 22)),
+            child: StickerIcon.emoji(goal.emoji, size: 34, bare: true),
           ),
           const SizedBox(height: 8),
           Text(
@@ -776,19 +777,7 @@ class SavingsScreenState extends State<SavingsScreen> {
               // Header Pot Info
               Row(
                 children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: AppColors.mintSoft,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      goal.emoji,
-                      style: const TextStyle(fontSize: 24),
-                    ),
-                  ),
+                  StickerIcon.emoji(goal.emoji, size: 46),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -941,7 +930,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(goal.emoji, style: const TextStyle(fontSize: 18)),
+                        StickerIcon.emoji(goal.emoji, size: 24, bare: true),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -1037,7 +1026,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                         children: [
                           for (final a in _accounts)
                             PillChoice(
-                              label: '${a.emoji} ${a.name}',
+                              label: a.name,
+                              sticker: StickerArt.forEmoji(a.emoji),
                               selected: a.id == accountId,
                               onTap: () => setModalState(() => accountId = a.id),
                             ),
@@ -1189,11 +1179,7 @@ class SavingsScreenState extends State<SavingsScreen> {
           : '',
     );
     DateTime? selectedDate = existingGoal?.targetDate;
-    String selectedEmoji = existingGoal?.emoji ?? '🎯';
-
-    final sampleEmojis = [
-      '🎯', '🛡️', '🌸', '💻', '🎟️', '✈️', '🚗', '🏠', '🎓', '💍', '🎁', '💰', '👟', '🎮'
-    ];
+    String selectedEmoji = existingGoal?.emoji ?? StickerArt.potEmojis.first;
 
     showModalBottomSheet(
       context: context,
@@ -1251,7 +1237,7 @@ class SavingsScreenState extends State<SavingsScreen> {
 
                     // Emoji Selector
                     Text(
-                      AppStrings.pick('PILIH EMOJI', 'PICK AN EMOJI'),
+                      AppStrings.pick('PILIH IKON', 'PICK AN ICON'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -1261,39 +1247,18 @@ class SavingsScreenState extends State<SavingsScreen> {
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
-                      height: 44,
+                      height: 80,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
-                        itemCount: sampleEmojis.length,
-                        separatorBuilder: (context, index) => const SizedBox(width: 8),
+                        itemCount: StickerArt.potEmojis.length,
+                        separatorBuilder: (context, index) => const SizedBox(width: 4),
                         itemBuilder: (context, index) {
-                          final emoji = sampleEmojis[index];
-                          final isSelected = emoji == selectedEmoji;
-                          return InkWell(
-                            onTap: () {
-                              setModalState(() {
-                                selectedEmoji = emoji;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: isSelected ? AppColors.mintSoft : AppColors.cardSurfaceAlt,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.primary : AppColors.borderStrong,
-                                  width: isSelected ? 1.8 : 1,
-                                ),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                emoji,
-                                style: const TextStyle(fontSize: 20),
-                              ),
-                            ),
+                          final emoji = StickerArt.potEmojis[index];
+                          return StickerChoice(
+                            emoji: emoji,
+                            selected: StickerArt.forEmoji(emoji) ==
+                                StickerArt.forEmoji(selectedEmoji),
+                            onTap: () => setModalState(() => selectedEmoji = emoji),
                           );
                         },
                       ),

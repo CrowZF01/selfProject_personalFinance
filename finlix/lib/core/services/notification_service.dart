@@ -73,16 +73,15 @@ class NotificationService {
           final id = 'budget_over_$periodKey';
           items.add(NotificationItem(
             id: id,
-            title: AppStrings.pick('Budget terlampaui 🚨', 'Over budget 🚨'),
+            title: AppStrings.pick('Budget terlampaui', 'Over budget'),
             message:
                 AppStrings.pick('Pengeluaran periode ini ${AppFormatters.formatCurrency(totalMonthExpenses)}, melebihi budget ${AppFormatters.formatCurrency(monthlyBudget)}.', 'You have spent ${AppFormatters.formatCurrency(totalMonthExpenses)} of a ${AppFormatters.formatCurrency(monthlyBudget)} budget.'),
             type: NotificationType.budgetAlert,
             timestamp: now,
             actionTab: 1, // Analytics
             actionLabel: AppStrings.pick('Lihat Analitik', 'See analytics'),
-            icon: Icons.warning_rounded,
+            sticker: 's_alert',
             iconColor: AppColors.expense,
-            backgroundColor: const Color(0xFFFFECE5),
             categoryTag: 'Anggaran',
           ));
         } else if (ratio >= 0.8) {
@@ -97,9 +96,8 @@ class NotificationService {
             timestamp: now,
             actionTab: 1, // Analytics
             actionLabel: AppStrings.pick('Lihat Analitik', 'See analytics'),
-            icon: Icons.report_problem_outlined,
+            sticker: 's_alert',
             iconColor: const Color(0xFFD97706), // Amber
-            backgroundColor: const Color(0xFFFFF4E5),
             categoryTag: 'Anggaran',
           ));
         }
@@ -120,32 +118,30 @@ class NotificationService {
           final id = 'pot_done_$goalId';
           items.add(NotificationItem(
             id: id,
-            title: AppStrings.pick('Target pot tercapai! 🎉', 'Pot goal reached! 🎉'),
+            title: AppStrings.pick('Target pot tercapai!', 'Pot goal reached!'),
             message:
                 AppStrings.pick('"$title" sudah mencapai target ${AppFormatters.formatCurrency(target)}.', '"$title" has reached its ${AppFormatters.formatCurrency(target)} target.'),
             type: NotificationType.potMilestone,
             timestamp: now,
             actionTab: 2, // Pots
             actionLabel: AppStrings.pick('Buka Pot', 'Open pots'),
-            icon: Icons.celebration_rounded,
+            sticker: 'n_party',
             iconColor: AppColors.primary,
-            backgroundColor: const Color(0xFFD4EFE1),
             categoryTag: 'Tabungan',
           ));
         } else if (progress >= 50) {
           final id = 'pot_half_$goalId';
           items.add(NotificationItem(
             id: id,
-            title: AppStrings.pick('Sudah lewat separuh 🎯', 'Past the halfway mark 🎯'),
+            title: AppStrings.pick('Sudah lewat separuh', 'Past the halfway mark'),
             message:
                 AppStrings.pick('"$title" sudah ${progress.toStringAsFixed(0)}% (${AppFormatters.formatCurrency(current)}).', '"$title" is at ${progress.toStringAsFixed(0)}% (${AppFormatters.formatCurrency(current)}).'),
             type: NotificationType.potMilestone,
             timestamp: now,
             actionTab: 2, // Pots
             actionLabel: AppStrings.pick('Top-up', 'Top up'),
-            icon: Icons.flag_rounded,
+            sticker: 'n_flag',
             iconColor: AppColors.primary,
-            backgroundColor: const Color(0xFFD4EFE1),
             categoryTag: 'Tabungan',
           ));
         }
@@ -161,16 +157,15 @@ class NotificationService {
         final id = 'payday_today_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
-          title: AppStrings.pick('Hari gajian! 💰', 'Payday! 💰'),
+          title: AppStrings.pick('Hari gajian!', 'Payday!'),
           message:
               AppStrings.pick('Waktu yang pas untuk mengisi pot sebelum belanja.', 'Good time to fill your pots before spending.'),
           type: NotificationType.paydayReminder,
           timestamp: now,
           actionTab: 2, // Pots
           actionLabel: AppStrings.pick('Isi Pot', 'Fill pots'),
-          icon: Icons.account_balance_wallet_rounded,
+          sticker: 'p_money',
           iconColor: AppColors.primary,
-          backgroundColor: const Color(0xFFD4EFE1),
           categoryTag: 'Pengingat',
         ));
       } else if (now.day == effectiveSalaryDay - 1 ||
@@ -178,16 +173,15 @@ class NotificationService {
         final id = 'payday_eve_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
-          title: AppStrings.pick('Besok gajian 🗓️', 'Payday is tomorrow 🗓️'),
+          title: AppStrings.pick('Besok gajian', 'Payday is tomorrow'),
           message:
               AppStrings.pick('Periode budget baru dimulai besok.', 'Your new budget period starts tomorrow.'),
           type: NotificationType.paydayReminder,
           timestamp: now,
           actionTab: 0, // Home
           actionLabel: AppStrings.pick('Buka Home', 'Open Home'),
-          icon: Icons.event_available_rounded,
+          sticker: 'n_calok',
           iconColor: const Color(0xFF59579A),
-          backgroundColor: const Color(0xFFE4E0FF),
           categoryTag: 'Pengingat',
         ));
       }
@@ -205,16 +199,15 @@ class NotificationService {
         final id = 'daily_log_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
-          title: AppStrings.pick('Belum ada catatan hari ini ✍️', 'Nothing logged today ✍️'),
+          title: AppStrings.pick('Belum ada catatan hari ini', 'Nothing logged today'),
           message:
               AppStrings.pick('Luangkan beberapa detik untuk mencatat pengeluaranmu.', 'Take a few seconds to log what you spent.'),
           type: NotificationType.dailyReminder,
           timestamp: now,
           actionTab: 0, // Home
           actionLabel: AppStrings.pick('Buka Home', 'Open Home'),
-          icon: Icons.edit_calendar_rounded,
+          sticker: 'n_note',
           iconColor: const Color(0xFF59579A),
-          backgroundColor: const Color(0xFFE4E0FF),
           categoryTag: 'Pengingat',
         ));
       }
@@ -249,16 +242,15 @@ class NotificationService {
           final id = 'top_cat_$periodKey';
           items.add(NotificationItem(
             id: id,
-            title: AppStrings.pick('Pengeluaran terbesar 💡', 'Where most of it goes 💡'),
+            title: AppStrings.pick('Pengeluaran terbesar', 'Where most of it goes'),
             message:
                 AppStrings.pick('$catName memakan $percent% (${AppFormatters.formatCurrency(topAmount)}) dari pengeluaran periode ini.', '$catName makes up $percent% (${AppFormatters.formatCurrency(topAmount)}) of this period.'),
             type: NotificationType.smartInsight,
             timestamp: now,
             actionTab: 1, // Analytics
             actionLabel: AppStrings.pick('Lihat Analitik', 'See analytics'),
-            icon: Icons.lightbulb_outline_rounded,
+            sticker: 'n_bulb',
             iconColor: const Color(0xFFD97706),
-            backgroundColor: const Color(0xFFFFF4E5),
             categoryTag: 'Wawasan',
           ));
         }
@@ -274,7 +266,7 @@ class NotificationService {
         final id = 'backup_reminder_${now.year}_${now.month}_${now.day}';
         items.add(NotificationItem(
           id: id,
-          title: AppStrings.pick('Saatnya backup 💾', 'Time for a backup 💾'),
+          title: AppStrings.pick('Saatnya backup', 'Time for a backup'),
           message: daysSinceBackup == null
               ? AppStrings.pick('Kamu belum pernah menyimpan backup. Simpan satu supaya aman bila HP rusak atau hilang.', 'You have never saved a backup. Save one in case the phone breaks or gets lost.')
               : AppStrings.pick('Backup terakhir $daysSinceBackup hari lalu.', 'Your last backup was $daysSinceBackup days ago.'),
@@ -282,9 +274,8 @@ class NotificationService {
           timestamp: now,
           actionTab: 3, // Profile
           actionLabel: AppStrings.pick('Buka Profil', 'Open profile'),
-          icon: Icons.save_alt_rounded,
+          sticker: 'act_backup',
           iconColor: const Color(0xFF59579A),
-          backgroundColor: const Color(0xFFE4E0FF),
           categoryTag: 'Pengingat',
         ));
       }

@@ -13,6 +13,7 @@ import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/paw_tap_layer.dart' show drawPaw;
 import '../../widgets/reactive_shiba.dart';
+import '../../widgets/sticker_icon.dart';
 
 /// Perkenalan saat aplikasi pertama kali dibuka, empat langkah:
 /// sambutan (bahasa, tema, pulihkan backup), nama, saldo awal dompet, tanggal gajian.
@@ -356,7 +357,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 10),
         TextButton.icon(
           onPressed: _busy ? null : _restore,
-          icon: Icon(Icons.restore_rounded, size: 20, color: AppColors.accentOnSoft),
+          icon: const StickerIcon('s_restore', size: 24, bare: true),
           label: Text(
             AppStrings.t('onb.restore'),
             style: TextStyle(color: AppColors.accentOnSoft, fontWeight: FontWeight.w700),

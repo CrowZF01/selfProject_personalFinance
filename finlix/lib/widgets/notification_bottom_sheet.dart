@@ -3,6 +3,7 @@ import '../../models/notification_model.dart';
 import '../core/l10n/app_strings.dart';
 import '../core/services/notification_service.dart';
 import '../core/theme/app_colors.dart';
+import 'sticker_icon.dart';
 
 class NotificationBottomSheet {
   static Future<void> show(
@@ -334,22 +335,10 @@ class _NotificationBottomSheetContentState
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: AppColors.mintAccentBg, // Pastel mint
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.verified_outlined,
-                color: AppColors.primary,
-                size: 38,
-              ),
-            ),
+            const StickerIcon('n_party', size: 76),
             const SizedBox(height: 16),
             Text(
-              AppStrings.pick('Semua beres! 🎉', 'All clear! 🎉'),
+              AppStrings.pick('Semua beres!', 'All clear!'),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -423,19 +412,7 @@ class _NotificationBottomSheetContentState
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Icon
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: item.backgroundColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      item.icon,
-                      color: item.iconColor,
-                      size: 20,
-                    ),
-                  ),
+                  StickerIcon(item.sticker, size: 38),
                   const SizedBox(width: 10),
 
                   // Tag Pill
@@ -531,10 +508,10 @@ class _NotificationBottomSheetContentState
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: item.backgroundColor,
+                        color: AppColors.accentSoft,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: item.iconColor.withValues(alpha: 0.3),
+                          color: AppColors.accent,
                           width: 1,
                         ),
                       ),
@@ -546,14 +523,14 @@ class _NotificationBottomSheetContentState
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: item.iconColor,
+                              color: AppColors.accentOnSoft,
                             ),
                           ),
                           const SizedBox(width: 4),
                           Icon(
                             Icons.arrow_forward_rounded,
                             size: 14,
-                            color: item.iconColor,
+                            color: AppColors.accentOnSoft,
                           ),
                         ],
                       ),

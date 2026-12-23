@@ -6,6 +6,7 @@ import '../core/services/native_bridge.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/haptics.dart';
 import 'glass_card.dart';
+import 'sticker_icon.dart';
 
 /// Kartu "Foto struk" di layar Catat: ambil dari kamera atau galeri, lihat besar, hapus.
 class ReceiptField extends StatefulWidget {
@@ -88,8 +89,8 @@ class _ReceiptFieldState extends State<ReceiptField> {
                   runSpacing: 8,
                   children: [
                     if (NativeBridge.isAndroid)
-                      _source(Icons.photo_camera_outlined, 'receipt.camera', ImageSource.camera),
-                    _source(Icons.photo_outlined, 'receipt.gallery', ImageSource.gallery),
+                      _source('n_camera', 'receipt.camera', ImageSource.camera),
+                    _source('n_photo', 'receipt.gallery', ImageSource.gallery),
                   ],
                 ),
               ],
@@ -100,7 +101,7 @@ class _ReceiptFieldState extends State<ReceiptField> {
     );
   }
 
-  Widget _source(IconData icon, String key, ImageSource source) => TextButton.icon(
+  Widget _source(String sticker, String key, ImageSource source) => TextButton.icon(
         style: TextButton.styleFrom(
           backgroundColor: AppColors.accentSoft,
           foregroundColor: AppColors.accentOnSoft,
@@ -108,7 +109,7 @@ class _ReceiptFieldState extends State<ReceiptField> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         onPressed: _busy ? null : () => _pick(source),
-        icon: Icon(icon, size: 18),
+        icon: StickerIcon(sticker, size: 22, bare: true),
         label: Text(
           AppStrings.t(key),
           style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),

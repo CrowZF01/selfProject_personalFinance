@@ -15,6 +15,7 @@ import '../../widgets/meadow_backdrop.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/reactive_shiba.dart';
 import '../../widgets/shiba_mascot.dart' show ShibaCloseUp;
+import '../../widgets/sticker_icon.dart';
 import '../../widgets/sub_page.dart';
 
 /// Halaman shiba: mendandaninya dari kepala sampai kaki. Ketukan hanya mencoba di panggung;
@@ -405,7 +406,7 @@ class _ShibaNameFormState extends State<_ShibaNameForm> {
           onTap: _pickBirthday,
           child: Row(
             children: [
-              Icon(Icons.cake_outlined, color: AppColors.accentOnSoft),
+              const StickerIcon('n_cake', size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

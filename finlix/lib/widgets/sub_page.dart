@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import 'fade_in_slide.dart';
 import 'pastel_background.dart';
+import 'sticker_icon.dart';
 
 /// Kerangka halaman turunan (dibuka dari Profil, Home, atau Analitik): latar pastel, judul, dan
 /// isi yang bisa digulir dengan kartu yang muncul bertahap.
@@ -161,9 +162,13 @@ class PillChoice extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.sticker,
   });
 
   final String label;
+
+  /// Kunci ikon di depan teks (`StickerArt`).
+  final String? sticker;
   final bool selected;
   final VoidCallback onTap;
 
@@ -185,13 +190,24 @@ class PillChoice extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: selected ? AppColors.accentOnSoft : AppColors.onSurface,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (sticker != null) ...[
+                  StickerIcon(sticker!, size: 20, bare: true),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? AppColors.accentOnSoft : AppColors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

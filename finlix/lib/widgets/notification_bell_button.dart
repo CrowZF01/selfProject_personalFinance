@@ -3,6 +3,7 @@ import '../core/l10n/app_strings.dart';
 import '../core/services/notification_service.dart';
 import '../core/theme/app_colors.dart';
 import 'notification_bottom_sheet.dart';
+import 'sticker_icon.dart';
 
 class NotificationBellButton extends StatelessWidget {
   final void Function(int tabIndex)? onNavigateTab;
@@ -41,11 +42,8 @@ class NotificationBellButton extends StatelessWidget {
                         width: 1,
                       ),
                     ),
-                    child: Icon(
-                      Icons.notifications_none_rounded,
-                      color: AppColors.onSurface,
-                      size: 20,
-                    ),
+                    alignment: Alignment.center,
+                    child: const StickerIcon('act_notif', size: 25, bare: true),
                   ),
                   if (unreadCount > 0)
                     Positioned(

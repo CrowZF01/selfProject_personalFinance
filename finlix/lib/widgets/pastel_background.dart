@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/ambient_clock.dart';
 import 'glass_card.dart';
 
 /// Latar halaman: gradien krem-aprikot (mode gelap: arang hangat) dengan jejak kaki shiba yang
@@ -19,44 +19,15 @@ class PastelBackground extends StatefulWidget {
   State<PastelBackground> createState() => _PastelBackgroundState();
 }
 
-class _PastelBackgroundState extends State<PastelBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 20),
-  );
-
-  // Sengaja tidak mengikuti "kurangi animasi" milik sistem: gerakannya dekoratif dan pelan,
-  // dan di web pengaturan itu bisa aktif tanpa disadari sehingga latar tampak diam.
-  bool _wantMotion(BuildContext context) => GlassCard.blurEnabled;
-
-  void _syncMotion() {
-    if (!mounted) return;
-    final want = _wantMotion(context);
-    if (want && !_controller.isAnimating) {
-      _controller.repeat();
-    } else if (!want && _controller.isAnimating) {
-      _controller.stop();
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncMotion();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+class _PastelBackgroundState extends State<PastelBackground> {
+  /// Semua kartu kaca di halaman ini berbagi satu hitungan blur (lihat [GlassCard]).
+  final BackdropKey _blurKey = BackdropKey();
 
   @override
   Widget build(BuildContext context) {
-    // Sakelar Hemat baterai bisa berubah tanpa memicu build ulang dependensi; cek ulang di sini.
-    scheduleMicrotask(_syncMotion);
-
+    // Sengaja tidak mengikuti "kurangi animasi" milik sistem: gerakannya dekoratif dan pelan,
+    // dan di web pengaturan itu bisa aktif tanpa disadari sehingga latar tampak diam.
+    final moving = GlassCard.blurEnabled && AmbientClock.runsIn(context);
     return ValueListenableBuilder<String>(
       valueListenable: AppTheme.themeNotifier,
       builder: (context, _, _) => Stack(
@@ -75,24 +46,28 @@ class _PastelBackgroundState extends State<PastelBackground>
           IgnorePointer(
             child: RepaintBoundary(
               child: CustomPaint(
-                painter: PawPatternPainter(drift: _controller, color: AppColors.pawPattern),
+                painter: PawPatternPainter(color: AppColors.pawPattern, moving: moving),
               ),
             ),
           ),
-          widget.child,
+          BackdropGroup(backdropKey: _blurKey, child: widget.child),
         ],
       ),
     );
   }
 }
 
-/// Ubin jejak kaki yang diulang memenuhi layar. Satu putaran [drift] menggeser pola tepat satu ubin
-/// ke kanan atas, jadi awal dan akhir putaran sama persis dan sambungannya tidak terlihat.
+/// Ubin jejak kaki yang diulang memenuhi layar. Satu putaran menggeser pola tepat satu ubin ke kanan
+/// atas, jadi awal dan akhir putaran sama persis dan sambungannya tidak terlihat.
 class PawPatternPainter extends CustomPainter {
-  const PawPatternPainter({required this.drift, required this.color}) : super(repaint: drift);
+  PawPatternPainter({required this.color, required this.moving})
+      : super(repaint: moving ? AmbientClock.instance : null);
 
-  final Animation<double> drift;
   final Color color;
+  final bool moving;
+
+  /// Lama satu putaran (detik).
+  static const double period = 20;
 
   static const Size tile = Size(212, 200);
 
@@ -130,8 +105,9 @@ class PawPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = color;
+    final drift = AmbientClock.instance.phase(period);
     canvas.clipRect(Offset.zero & size);
-    canvas.translate((drift.value - 1) * tile.width, -drift.value * tile.height);
+    canvas.translate((drift - 1) * tile.width, -drift * tile.height);
     final columns = (size.width / tile.width).ceil() + 1;
     final rows = (size.height / tile.height).ceil() + 1;
     for (var column = 0; column < columns; column++) {
@@ -145,5 +121,5 @@ class PawPatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant PawPatternPainter old) => old.color != color || old.drift != drift;
+  bool shouldRepaint(covariant PawPatternPainter old) => old.color != color || old.moving != moving;
 }

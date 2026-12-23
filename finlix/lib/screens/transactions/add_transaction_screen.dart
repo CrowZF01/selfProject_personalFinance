@@ -914,15 +914,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         width: selected ? 1.6 : 1,
                       ),
                     ),
-                    child: Text(
-                      '${a.emoji} ${a.name}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: selected
-                            ? AppColors.accentOnSoft
-                            : AppColors.onSurface,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        StickerIcon.emoji(a.emoji, size: 20, bare: true),
+                        const SizedBox(width: 6),
+                        Text(
+                          a.name,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: selected
+                                ? AppColors.accentOnSoft
+                                : AppColors.onSurface,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );

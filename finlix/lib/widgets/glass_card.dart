@@ -88,7 +88,9 @@ class GlassCard extends StatelessWidget {
       );
     }
     if (useBlur) {
-      surface = BackdropFilter(
+      // Kartu di satu halaman tidak saling menumpuk, jadi blurnya cukup dihitung sekali bersama-sama
+      // (`BackdropGroup` dipasang oleh `PastelBackground`).
+      surface = BackdropFilter.grouped(
         filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
         child: surface,
       );

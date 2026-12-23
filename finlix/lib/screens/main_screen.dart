@@ -208,7 +208,11 @@ class _MainScreenState extends State<MainScreen>
                   position: _tabSlide,
                   child: IndexedStack(
                     index: _currentIndex,
-                    children: screens,
+                    // Tab yang tidak terlihat berhenti bergerak.
+                    children: [
+                      for (var i = 0; i < screens.length; i++)
+                        TickerMode(enabled: i == _currentIndex, child: screens[i]),
+                    ],
                   ),
                 ),
               ),

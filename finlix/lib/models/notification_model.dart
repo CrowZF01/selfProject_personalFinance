@@ -28,9 +28,9 @@ class NotificationItem {
   final bool isRead;
   final int? actionTab; // 0: Home, 1: Analytics, 2: Pots, 3: Profile
   final String? actionLabel;
-  final IconData icon;
+  /// Kunci ikon di `StickerArt`.
+  final String sticker;
   final Color iconColor;
-  final Color backgroundColor;
   final String categoryTag; // 'Anggaran', 'Tabungan', 'Pengingat', 'Wawasan'
 
   const NotificationItem({
@@ -42,9 +42,8 @@ class NotificationItem {
     this.isRead = false,
     this.actionTab,
     this.actionLabel,
-    required this.icon,
+    required this.sticker,
     required this.iconColor,
-    required this.backgroundColor,
     required this.categoryTag,
   });
 
@@ -57,9 +56,8 @@ class NotificationItem {
     bool? isRead,
     int? actionTab,
     String? actionLabel,
-    IconData? icon,
+    String? sticker,
     Color? iconColor,
-    Color? backgroundColor,
     String? categoryTag,
   }) {
     return NotificationItem(
@@ -71,9 +69,8 @@ class NotificationItem {
       isRead: isRead ?? this.isRead,
       actionTab: actionTab ?? this.actionTab,
       actionLabel: actionLabel ?? this.actionLabel,
-      icon: icon ?? this.icon,
+      sticker: sticker ?? this.sticker,
       iconColor: iconColor ?? this.iconColor,
-      backgroundColor: backgroundColor ?? this.backgroundColor,
       categoryTag: categoryTag ?? this.categoryTag,
     );
   }

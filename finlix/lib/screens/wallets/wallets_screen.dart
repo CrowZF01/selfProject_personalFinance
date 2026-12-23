@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../../core/art/sticker_art.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/account_model.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/reactive_shiba.dart';
+import '../../widgets/sticker_icon.dart';
 
 /// Kelola dompet: saldo tiap dompet, tambah/ubah/hapus, dan transfer antar dompet.
 class WalletsScreen extends StatefulWidget {
@@ -20,10 +21,6 @@ class WalletsScreen extends StatefulWidget {
 }
 
 class _WalletsScreenState extends State<WalletsScreen> {
-  static const List<String> _emojiChoices = [
-    '👛', '💵', '🏦', '💳', '📱', '🪙', '🏠', '🎯',
-  ];
-
   List<AccountModel> _accounts = [];
   Map<int, double> _balances = {};
   List<TransferModel> _transfers = [];
@@ -109,7 +106,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
               ? existing.openingBalance.round().toString()
               : existing.openingBalance.toStringAsFixed(2)),
     );
-    String emoji = existing?.emoji ?? _emojiChoices.first;
+    String emoji = existing?.emoji ?? StickerArt.walletEmojis.first;
     String? error;
 
     await showDialog<void>(
@@ -128,27 +125,16 @@ class _WalletsScreenState extends State<WalletsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
-                  spacing: 8,
+                  spacing: 2,
                   runSpacing: 8,
-                  children: _emojiChoices.map((e) {
-                    final selected = e == emoji;
-                    return GestureDetector(
-                      onTap: () => setLocal(() => emoji = e),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected ? AppColors.mintSoft : AppColors.cardSurfaceAlt,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: selected ? AppColors.primary : AppColors.borderStrong,
-                          ),
-                        ),
-                        child: Text(e, style: const TextStyle(fontSize: 20)),
+                  children: [
+                    for (final e in StickerArt.walletEmojis)
+                      StickerChoice(
+                        emoji: e,
+                        selected: StickerArt.forEmoji(e) == StickerArt.forEmoji(emoji),
+                        onTap: () => setLocal(() => emoji = e),
                       ),
-                    );
-                  }).toList(),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 TextField(
@@ -262,7 +248,13 @@ class _WalletsScreenState extends State<WalletsScreen> {
               items: _accounts
                   .map((a) => DropdownMenuItem<int>(
                         value: a.id,
-                        child: Text('${a.emoji} ${a.name}'),
+                        child: Row(
+                          children: [
+                            StickerIcon.emoji(a.emoji, size: 24, bare: true),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                          ],
+                        ),
                       ))
                   .toList(),
               onChanged: (v) {
@@ -450,7 +442,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                   ),
                   const SizedBox(height: 16),
                   for (var i = 0; i < _accounts.length; i++)
-                    _buildAccountTile(_accounts[i], i),
+                    _buildAccountTile(_accounts[i]),
                   if (_transfers.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     Text(
@@ -514,16 +506,8 @@ class _WalletsScreenState extends State<WalletsScreen> {
     );
   }
 
-  static const List<Color> _tileTints = [
-    Color(0xFFFFE2C2), // aprikot
-    Color(0xFFFFD6DF), // pink
-    Color(0xFFFFF0C2), // mentega
-    Color(0xFFDDEFD9), // sage
-  ];
-
-  Widget _buildAccountTile(AccountModel a, int index) {
+  Widget _buildAccountTile(AccountModel a) {
     final bal = _balances[a.id] ?? 0;
-    final tint = _tileTints[index % _tileTints.length];
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GlassCard(
@@ -533,16 +517,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
         onTap: () => _showAccountDialog(existing: a),
         child: Row(
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppTheme.isDark ? tint.withValues(alpha: 0.22) : tint,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Text(a.emoji, style: const TextStyle(fontSize: 24)),
-            ),
+            StickerIcon.emoji(a.emoji, size: 46),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -593,7 +568,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
           type: MaterialType.transparency,
           child: ListTile(
             dense: true,
-            leading: Icon(Icons.swap_horiz_rounded, color: AppColors.accent),
+            leading: const StickerIcon('act_transfer', size: 36),
             title: Text(
               '${_nameOf(t.fromAccountId)} → ${_nameOf(t.toAccountId)}',
               style: TextStyle(

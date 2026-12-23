@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../core/art/sticker_art.dart';
 import '../../core/data/default_categories.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/l10n/app_strings.dart';
@@ -355,7 +356,7 @@ Future<RecurringModel?> _showEditor(
                 });
               }
             },
-            icon: const Icon(Icons.event_rounded, size: 18),
+            icon: const StickerIcon('act_date', size: 22, bare: true),
             label: Text(DateFormat('EEEE, d MMMM yyyy').format(date)),
           ),
           if (accounts.length > 1) ...[
@@ -367,7 +368,8 @@ Future<RecurringModel?> _showEditor(
               children: [
                 for (final a in accounts)
                   PillChoice(
-                    label: '${a.emoji} ${a.name}',
+                    label: a.name,
+                    sticker: StickerArt.forEmoji(a.emoji),
                     selected: a.id == account,
                     onTap: () => setState(() => account = a.id),
                   ),

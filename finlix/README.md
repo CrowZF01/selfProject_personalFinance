@@ -100,6 +100,12 @@ merespons setiap aksi, menghemat waktu), bukan sekadar banyak animasi.
       kaki, dan warna bulu. Semua terbuka sejak awal, tanpa syarat streak. Setelan ikut saat duduk, berjalan,
       makan, bermain, mengendus, dan tidur (`ShibaOutfit`, `ShibaLook`, `ShibaWearArt`).
 - [x] **Latar jejak kaki** yang bergerak tanpa henti di semua layar (`PastelBackground`); berhenti saat Hemat baterai.
+- [x] **Ikon stiker di seluruh aplikasi**: 48 ikon baru menggantikan emoji dompet/pot dan ikon Material di Profil,
+      pemberitahuan, dan layar lain (`StickerArt`, `StickerIcon`). Emoji tetap tersimpan di database sebagai kunci
+      (`StickerArt.emojiKey`), jadi data dan backup lama langsung cocok.
+- [x] **Ikon aplikasi berlatar krem** (Android dan web).
+- [x] **Performa**: tab tersembunyi tidak bergerak (`TickerMode`), gerak hias memakai jam bersama 30 kali per detik
+      (`AmbientClock`), dan semua kartu kaca di satu halaman berbagi satu hitungan blur (`BackdropGroup`).
 - [x] **Nama shiba** dan ulang tahun pemilik: tombol pensil di halaman shiba. Nama dipakai lewat `{shiba}` di `AppStrings`.
 - [x] **Kartu kecil** di Home (`ShibaCard`) dengan mangkuk makan: terisi saat mencatat; bila lupa hanya kosong, tidak ada hukuman.
 - [x] **Mengikuti waktu**: pagi menguap, siang mengajak main bola, sore duduk santai, malam tidur

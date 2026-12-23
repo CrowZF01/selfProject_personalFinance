@@ -18,6 +18,7 @@ import '../../widgets/pastel_background.dart';
 import '../../widgets/shiba_mascot.dart';
 import '../../widgets/reactive_shiba.dart';
 import '../../widgets/shiba_refresh.dart';
+import '../../widgets/sticker_icon.dart';
 import '../../core/services/shiba_prefs.dart';
 import 'shiba_profile_screen.dart';
 import '../../core/data/default_categories.dart';
@@ -204,7 +205,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     final lock = AppLock.instance;
     return [
       _buildSwitchTile(
-        icon: Icons.lock_outline_rounded,
+        icon: 's_lock',
         title: AppStrings.t('lock.setting'),
         subtitle: AppStrings.t('lock.setting_sub'),
         value: lock.enabled,
@@ -213,7 +214,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       if (lock.enabled) ...[
         if (_biometricAvailable)
           _buildSwitchTile(
-            icon: Icons.fingerprint_rounded,
+            icon: 's_finger',
             title: AppStrings.t('lock.biometric'),
             subtitle: AppStrings.t('lock.biometric_sub'),
             value: lock.biometricEnabled,
@@ -223,7 +224,7 @@ class ProfileScreenState extends State<ProfileScreen> {
             },
           ),
         _buildSettingsTile(
-          icon: Icons.password_rounded,
+          icon: 's_key',
           title: AppStrings.t('lock.change'),
           subtitle: AppStrings.t('lock.change_sub'),
           onTap: () => _pinTask(PinTask.change),
@@ -231,7 +232,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         ),
         if (NativeBridge.isAndroid)
           _buildSwitchTile(
-            icon: Icons.widgets_outlined,
+            icon: 's_widget',
             title: AppStrings.t('lock.widget'),
             subtitle: AppStrings.t('lock.widget_sub'),
             value: _widgetAmounts,
@@ -288,7 +289,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Row(
           children: [
-            Icon(Icons.edit_note_rounded, color: AppColors.primary),
+            const StickerIcon('n_note', size: 34),
             const SizedBox(width: 8),
             Text(
               AppStrings.pick('Ubah Profil', 'Edit profile'),
@@ -637,17 +638,13 @@ class ProfileScreenState extends State<ProfileScreen> {
         'code': 'warm_peach',
         'title': AppStrings.pick('Terang', 'Light'),
         'desc': AppStrings.pick('Krem dan aprikot yang hangat', 'Warm cream and peach'),
-        'color': const Color(0xFFFFB5A2),
-        'bg': AppColors.peachAccentBg,
-        'icon': Icons.light_mode_rounded,
+        'icon': 's_sun',
       },
       {
         'code': 'dark',
         'title': AppStrings.pick('Gelap', 'Dark'),
         'desc': AppStrings.pick('Lebih nyaman di malam hari', 'Easier on the eyes at night'),
-        'color': const Color(0xFF38B281),
-        'bg': const Color(0xFF1E2421),
-        'icon': Icons.dark_mode_rounded,
+        'icon': 's_moon',
       },
     ];
 
@@ -705,9 +702,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                     final code = item['code'] as String;
                     final title = item['title'] as String;
                     final desc = item['desc'] as String;
-                    final color = item['color'] as Color;
-                    final bg = item['bg'] as Color;
-                    final icon = item['icon'] as IconData;
+                    final icon = item['icon'] as String;
                     final isSelected = _selectedTheme == code;
 
                     return Material(
@@ -743,16 +738,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           ),
                           child: Row(
                             children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: bg,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: color, width: 1.5),
-                                ),
-                                child: Icon(icon, size: 20, color: color),
-                              ),
+                              StickerIcon(icon, size: 42),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
@@ -855,19 +841,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        leading: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: isSelected ? AppColors.mintAccentBg : AppColors.cardSurface,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            Icons.monetization_on_outlined,
-                            color: isSelected ? AppColors.primary : AppColors.onSurfaceVariant,
-                            size: 22,
-                          ),
-                        ),
+                        leading: StickerIcon(curr['code']!.startsWith('IDR') ? 'w_cash' : 's_money', size: 40),
                         title: Text(
                           curr['code']!,
                           style: TextStyle(
@@ -1125,7 +1099,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    Icon(Icons.file_download_outlined, color: AppColors.primary, size: 24),
+                    const StickerIcon('act_backup', size: 34),
                     const SizedBox(width: 8),
                     Text(
                       AppStrings.pick('Backup & Ekspor', 'Backup & export'),
@@ -1170,7 +1144,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    icon: const Icon(Icons.save_alt_rounded, size: 20),
+                    icon: const StickerIcon('act_backup', size: 24, bare: true),
                     label: Text(
                       AppStrings.pick('Simpan Backup (JSON)', 'Save backup (JSON)'),
                       style: TextStyle(fontWeight: FontWeight.bold),
@@ -1188,7 +1162,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       side: BorderSide(color: AppColors.borderStrong),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    icon: const Icon(Icons.restore_rounded, size: 20),
+                    icon: const StickerIcon('s_restore', size: 24, bare: true),
                     label: Text(
                       AppStrings.pick('Pulihkan dari Backup', 'Restore from backup'),
                       style: TextStyle(fontWeight: FontWeight.w600),
@@ -1206,7 +1180,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       side: BorderSide(color: AppColors.borderStrong),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    icon: const Icon(Icons.table_chart_outlined, size: 20),
+                    icon: const StickerIcon('s_csv', size: 24, bare: true),
                     label: Text(
                       AppStrings.pick('Ekspor Transaksi (CSV)', 'Export transactions (CSV)'),
                       style: TextStyle(fontWeight: FontWeight.w600),
@@ -1417,7 +1391,7 @@ class ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 18),
             Row(
               children: [
-                Icon(Icons.help_outline_rounded, color: AppColors.primary),
+                const StickerIcon('s_help', size: 34),
                 SizedBox(width: 8),
                 Text(
                   AppStrings.pick('Bantuan', 'Help'),
@@ -1464,7 +1438,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Row(
           children: [
-            Icon(Icons.shield_outlined, color: AppColors.primary),
+            const StickerIcon('p_shield', size: 34),
             const SizedBox(width: 8),
             Text(AppStrings.pick('Privasi', 'Privacy'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
           ],
@@ -1499,7 +1473,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Row(
           children: [
-            Icon(Icons.restart_alt_rounded, color: Color(0xFFC05621)),
+            const StickerIcon('s_reset', size: 34),
             SizedBox(width: 8),
             Text(AppStrings.pick('Hapus Semua Data?', 'Erase all data?'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
           ],
@@ -1609,7 +1583,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 8),
                       _buildGroupCard([
                         _buildSettingsTile(
-                          icon: Icons.mail_outline_rounded,
+                          icon: 's_mail',
                           title: AppStrings.pick('Email', 'Email'),
                           subtitle: _userEmail.isEmpty
                               ? AppStrings.pick('Belum diisi', 'Not set')
@@ -1627,7 +1601,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       _buildGroupCard([
                         // Batas Anggaran Bulanan
                         _buildSettingsTile(
-                          icon: Icons.savings_outlined,
+                          icon: 'savings',
                           title: AppStrings.pick('Budget Bulanan', 'Monthly budget'),
                           subtitle: AppStrings.pick('Batas belanja per bulan', 'The most you want to spend per month'),
                           onTap: _showMonthlyBudgetBottomSheet,
@@ -1648,21 +1622,21 @@ class ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         _buildSettingsTile(
-                          icon: Icons.pie_chart_outline_rounded,
+                          icon: 's_pie',
                           title: AppStrings.t('budget.per_category'),
                           subtitle: AppStrings.t('budget.tile_sub'),
                           onTap: () => _open(const BudgetScreen()),
                           trailing: _chevron(),
                         ),
                         _buildSettingsTile(
-                          icon: Icons.event_repeat_rounded,
+                          icon: 's_repeat',
                           title: AppStrings.t('rec.title'),
                           subtitle: AppStrings.t('rec.tile_sub'),
                           onTap: () => _open(const RecurringScreen()),
                           trailing: _chevron(),
                         ),
                         _buildSettingsTile(
-                          icon: Icons.category_outlined,
+                          icon: 'c_other',
                           title: AppStrings.t('cats.title'),
                           subtitle: AppStrings.t('cats.tile_sub'),
                           onTap: () => _open(const CategoriesScreen()),
@@ -1670,7 +1644,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                         ),
                         // Mata Uang Utama
                         _buildSettingsTile(
-                          icon: Icons.payments_outlined,
+                          icon: 's_money',
                           title: AppStrings.pick('Mata Uang', 'Currency'),
                           subtitle: AppStrings.pick('Dipakai di semua nominal', 'Used for every amount'),
                           onTap: _showCurrencyPicker,
@@ -1692,7 +1666,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                         ),
                         // Awal Periode / Gajian
                         _buildSettingsTile(
-                          icon: Icons.calendar_month_outlined,
+                          icon: 'act_date',
                           title: AppStrings.pick('Tanggal Gajian', 'Payday'),
                           subtitle: AppStrings.pick('Budget mulai lagi dari tanggal ini', 'When your budget starts over'),
                           onTap: _showSalaryDayPicker,
@@ -1716,7 +1690,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                         ),
                         if (NativeBridge.isAndroid)
                           _buildSwitchTile(
-                            icon: Icons.notifications_none_rounded,
+                            icon: 'act_notif',
                             title: AppStrings.t('push.setting'),
                             subtitle: AppStrings.t('push.setting_sub'),
                             value: _notifEnabled,
@@ -1724,7 +1698,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           ),
                         if (NativeBridge.isAndroid && _notifEnabled)
                           _buildSettingsTile(
-                            icon: Icons.schedule_rounded,
+                            icon: 's_clock',
                             title: AppStrings.t('push.hour'),
                             subtitle: AppStrings.t('push.hour_sub'),
                             onTap: _pickNotifHour,
@@ -1737,7 +1711,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ),
                         _buildSwitchTile(
-                          icon: Icons.notifications_active_outlined,
+                          icon: 's_alert',
                           title: AppStrings.pick('Peringatan Budget 80%', 'Budget warning at 80%'),
                           subtitle: AppStrings.pick('Memberi tahu sebelum budget habis', 'Tells you before you run out'),
                           value: _isBudgetAlertEnabled,
@@ -1754,7 +1728,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 8),
                       _buildGroupCard([
                         _buildSettingsTile(
-                          icon: Icons.palette_outlined,
+                          icon: _selectedTheme == 'dark' ? 's_moon' : 's_sun',
                           title: AppStrings.pick('Tema', 'Theme'),
                           subtitle: AppStrings.pick('Terang atau gelap', 'Light or dark'),
                           onTap: _showThemePicker,
@@ -1808,14 +1782,14 @@ class ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         _buildSettingsTile(
-                          icon: Icons.pets_rounded,
+                          icon: 'nav_profile',
                           title: AppStrings.t('shiba.title'),
                           subtitle: AppStrings.t('shiba.tile_sub'),
                           onTap: () => _open(const ShibaProfileScreen()),
                           trailing: _chevron(),
                         ),
                         _buildSettingsTile(
-                          icon: Icons.translate_rounded,
+                          icon: 's_lang',
                           title: AppStrings.t('common.language'),
                           subtitle: 'Bahasa Indonesia / English',
                           onTap: _showLanguagePicker,
@@ -1836,7 +1810,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         _buildSwitchTile(
-                          icon: Icons.battery_saver_rounded,
+                          icon: 's_battery',
                           title: AppStrings.t('profile.battery_saver'),
                           subtitle: AppStrings.t('profile.battery_saver_sub'),
                           value: !GlassCard.blurEnabled,
@@ -1847,7 +1821,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           },
                         ),
                         _buildSwitchTile(
-                          icon: Icons.pets_rounded,
+                          icon: 's_paw',
                           title: AppStrings.t('profile.paw_effect'),
                           subtitle: AppStrings.t('profile.paw_effect_sub'),
                           value: PawTapLayer.enabled,
@@ -1858,7 +1832,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           },
                         ),
                         _buildSwitchTile(
-                          icon: Icons.vibration_rounded,
+                          icon: 's_vibrate',
                           title: AppStrings.pick('Getaran', 'Haptics'),
                           subtitle: AppStrings.pick('Getar halus saat disentuh', 'A light buzz when you tap'),
                           value: _isHapticsEnabled,
@@ -1876,21 +1850,21 @@ class ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 8),
                       _buildGroupCard([
                         _buildSettingsTile(
-                          icon: Icons.file_download_outlined,
+                          icon: 'act_backup',
                           title: AppStrings.pick('Backup & Ekspor', 'Backup & export'),
                           subtitle: AppStrings.pick('Simpan, pulihkan, ekspor', 'Save, restore, export'),
                           onTap: _showExportDataModal,
                           trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                         ),
                         _buildSettingsTile(
-                          icon: Icons.help_outline_rounded,
+                          icon: 's_help',
                           title: AppStrings.pick('Bantuan', 'Help'),
                           subtitle: AppStrings.pick('Pertanyaan umum', 'Common questions'),
                           onTap: _showFaqModal,
                           trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                         ),
                         _buildSettingsTile(
-                          icon: Icons.shield_outlined,
+                          icon: 'p_shield',
                           title: AppStrings.pick('Privasi', 'Privacy'),
                           subtitle: AppStrings.pick('Data hanya ada di HP ini', 'Your data stays on this phone'),
                           onTap: _showPrivacyModal,
@@ -2026,8 +2000,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 for (var i = 0; i < 7; i++)
                   Padding(
                     padding: const EdgeInsets.only(left: 4),
-                    child: Icon(
-                      Icons.pets_rounded,
+                    child: PawMark(
                       size: 17,
                       color: i < paws
                           ? AppColors.accent
@@ -2149,7 +2122,7 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildSettingsTile({
-    required IconData icon,
+    required String icon,
     required String title,
     required String subtitle,
     required Widget trailing,
@@ -2164,19 +2137,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
           child: Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.accentSoft,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppColors.accentOnSoft,
-                  size: 20,
-                ),
-              ),
+              StickerIcon(icon, size: 38),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -2210,7 +2171,7 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildSwitchTile({
-    required IconData icon,
+    required String icon,
     required String title,
     required String subtitle,
     required bool value,
@@ -2220,19 +2181,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.accentSoft,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(
-              icon,
-              color: AppColors.accentOnSoft,
-              size: 20,
-            ),
-          ),
+          StickerIcon(icon, size: 38),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -2301,11 +2250,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.restart_alt_rounded,
-            color: Color(0xFFC05621),
-            size: 20,
-          ),
+          const StickerIcon('s_reset', size: 26, bare: true),
           SizedBox(width: 8),
           Text(
             AppStrings.pick('Hapus Semua Data', 'Erase all data'),

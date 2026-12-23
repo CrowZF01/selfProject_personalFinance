@@ -583,14 +583,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       child: Column(
         children: [
           if (isFiltering)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.mintSoft,
-                shape: BoxShape.circle,
-              ),
-              child: const Text('🔍', style: TextStyle(fontSize: 34)),
-            )
+            const StickerIcon('n_search', size: 72)
           else
             const ReactiveShiba(pose: ShibaPose.sleepy, size: 130),
           const SizedBox(height: 16),
@@ -1010,7 +1003,6 @@ class DashboardScreenState extends State<DashboardScreen> {
                     _buildCategoryOptionTile(
                       ctx: ctx,
                       title: AppStrings.t('home.all_categories'),
-                      icon: Icons.grid_view_rounded,
                       color: AppColors.primary,
                       isSelected: _selectedCategoryId == null,
                       onTap: () {
@@ -1037,7 +1029,6 @@ class DashboardScreenState extends State<DashboardScreen> {
                       return _buildCategoryOptionTile(
                         ctx: ctx,
                         title: _categoryLabel(cat),
-                        icon: cat.icon,
                         categoryId: cat.id,
                         color: cat.color,
                         isSelected: _selectedCategoryId == cat.id,
@@ -1066,7 +1057,6 @@ class DashboardScreenState extends State<DashboardScreen> {
                       return _buildCategoryOptionTile(
                         ctx: ctx,
                         title: _categoryLabel(cat),
-                        icon: cat.icon,
                         categoryId: cat.id,
                         color: cat.color,
                         isSelected: _selectedCategoryId == cat.id,
@@ -1089,7 +1079,6 @@ class DashboardScreenState extends State<DashboardScreen> {
   Widget _buildCategoryOptionTile({
     required BuildContext ctx,
     required String title,
-    required IconData icon,
     String? categoryId,
     required Color color,
     required bool isSelected,
@@ -1114,17 +1103,9 @@ class DashboardScreenState extends State<DashboardScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: categoryId != null
-                      ? StickerIcon.category(categoryId, size: 34)
-                      : Icon(icon, size: 18, color: color),
-                ),
+                categoryId != null
+                    ? StickerIcon.category(categoryId, size: 34)
+                    : const StickerIcon('s_widget', size: 34),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -1673,7 +1654,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(a.emoji, style: const TextStyle(fontSize: 22)),
+                StickerIcon.emoji(a.emoji, size: 34),
                 const SizedBox(width: 8),
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1939,12 +1920,22 @@ class DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                       if (_walletLabel(tx) != null)
-                        Text(
-                          '👛 ${_walletLabel(tx)}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textMuted,
-                          ),
+                        Row(
+                          children: [
+                            const StickerIcon('w_purse', size: 14, bare: true),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                _walletLabel(tx)!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       if (_receiptIds.contains(tx.id))
                         Row(

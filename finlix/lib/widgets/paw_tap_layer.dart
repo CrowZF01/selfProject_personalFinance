@@ -44,6 +44,31 @@ void drawPaw(
   canvas.restore();
 }
 
+/// Satu jejak kaki kecil sebagai widget.
+class PawMark extends StatelessWidget {
+  const PawMark({super.key, required this.color, this.size = 16});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _PawMarkPainter(color));
+}
+
+class _PawMarkPainter extends CustomPainter {
+  const _PawMarkPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      drawPaw(canvas, size.center(Offset(0, size.height * 0.04)), size.width, color);
+
+  @override
+  bool shouldRepaint(covariant _PawMarkPainter old) => old.color != color;
+}
+
 /// Lapisan di atas seluruh aplikasi: setiap ketukan memunculkan jejak kaki shiba yang
 /// membesar lalu memudar di titik sentuh. Tidak menghalangi ketukan (hanya mendengarkan).
 ///
