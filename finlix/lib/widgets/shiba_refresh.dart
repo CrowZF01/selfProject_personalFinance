@@ -104,19 +104,19 @@ class _SniffingShiba extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = AppTheme.isDark;
-    final c = ShibaCoat.of(dark: dark);
-    Widget layer(String name, String svg) => SvgPicture.string(
+    final look = ShibaArt.look(dark: AppTheme.isDark);
+    Widget layer(String svg) => SvgPicture.string(
           svg,
-          key: ValueKey('sniff-$name-$dark'),
+          key: ValueKey(svg),
           width: _width,
           height: _height,
           excludeFromSemantics: true,
+          allowDrawingOutsideViewBox: true,
         );
-    final back = layer('back', ShibaSceneArt.standBack(c));
-    final tail = layer('tail', ShibaSceneArt.standTail(c));
-    final body = layer('body', ShibaSceneArt.standBody(c));
-    final head = layer('head', ShibaSceneArt.sniffHead(c));
+    final back = layer(ShibaSceneArt.standBack(look));
+    final tail = layer(ShibaSceneArt.standTail(look));
+    final body = layer(ShibaSceneArt.standBody(look));
+    final head = layer(ShibaSceneArt.sniffHead(look));
 
     return Center(
       child: AnimatedBuilder(

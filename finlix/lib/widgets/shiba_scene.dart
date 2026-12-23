@@ -5,13 +5,12 @@ import '../core/art/shiba_art.dart';
 import '../core/art/shiba_scene_art.dart';
 import '../core/logic/shiba_day.dart';
 import '../core/theme/app_theme.dart';
-import '../core/utils/haptics.dart';
 import 'glass_card.dart';
 import 'meadow_backdrop.dart';
 import 'reactive_shiba.dart';
 
-/// Adegan kecil shiba di taman: makan, menunggu di samping mangkuk, menguap, mengajak main bola,
-/// meringkuk tidur, atau merayakan hari spesial. Dipakai di kartu mangkuk (`ShibaCard`).
+/// Adegan mungil shiba di taman untuk kartu Home: makan, menunggu di samping mangkuk, menguap,
+/// main bola, meringkuk tidur, atau merayakan hari spesial. Seluruh badannya selalu terlihat.
 ///
 /// Mode hemat baterai menghentikan geraknya; gambarnya tetap tampil.
 class ShibaScene extends StatefulWidget {
@@ -21,8 +20,6 @@ class ShibaScene extends StatefulWidget {
     required this.part,
     required this.fill,
     this.holiday,
-    this.height = 150,
-    this.onTap,
   });
 
   final ShibaActivity activity;
@@ -31,14 +28,18 @@ class ShibaScene extends StatefulWidget {
   /// Isi mangkuk 0..3 (`BowlState.fill`).
   final int fill;
   final Holiday? holiday;
-  final double height;
-  final VoidCallback? onTap;
+
+  static const double width = 126;
+  static const double height = 86;
 
   @override
   State<ShibaScene> createState() => _ShibaSceneState();
 }
 
 class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
+  /// Tinggi tanah tempat benda berdiri.
+  static const double _ground = 5;
+
   late final AnimationController _loop = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 6),
@@ -46,10 +47,6 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
   late final AnimationController _drift = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 70),
-  );
-  late final AnimationController _hop = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 520),
   );
 
   @override
@@ -75,23 +72,17 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
   void dispose() {
     _loop.dispose();
     _drift.dispose();
-    _hop.dispose();
     super.dispose();
   }
 
-  void _tapped() {
-    Haptics.light();
-    _hop.forward(from: 0);
-    widget.onTap?.call();
-  }
-
-  Widget _svg(String name, String svg, double width, double height) => SvgPicture.string(
+  Widget _svg(String svg, double width, double height) => SvgPicture.string(
         svg,
-        // Tanpa key baru, gambar tidak dimuat ulang saat tema atau isinya berganti.
-        key: ValueKey('$name-${AppTheme.isDark}${ShibaArt.accessoryKey}'),
+        // Tanpa key baru, gambar tidak dimuat ulang saat tema, setelan, atau isinya berganti.
+        key: ValueKey(svg),
         width: width,
         height: height,
         excludeFromSemantics: true,
+        allowDrawingOutsideViewBox: true,
       );
 
   @override
@@ -99,15 +90,14 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
     return ListenableBuilder(
       listenable: Listenable.merge([AppTheme.themeNotifier, ShibaArt.wearing]),
       builder: (context, _) => SizedBox(
-        height: widget.height,
-        child: LayoutBuilder(builder: (context, box) => _scene(box.maxWidth)),
+        width: ShibaScene.width,
+        height: ShibaScene.height,
+        child: _scene(),
       ),
     );
   }
 
-  Widget _scene(double w) {
-    final h = widget.height;
-    final festive = widget.holiday != null;
+  Widget _scene() {
     // Kembang api hanya bagus di langit malam.
     final part = widget.holiday == Holiday.newYear && widget.activity == ShibaActivity.celebrating
         ? DayPart.night
@@ -117,247 +107,227 @@ class _ShibaSceneState extends State<ShibaScene> with TickerProviderStateMixin {
       children: [
         Positioned.fill(
           child: RepaintBoundary(
-            child: AnimatedBuilder(
-              animation: _drift,
-              builder: (context, _) => CustomPaint(
-                painter: MeadowPainter(part: part, dark: AppTheme.isDark, drift: _drift.value),
+            // Taman digambar pada ukuran aslinya lalu dikecilkan.
+            child: FittedBox(
+              child: SizedBox(
+                width: 210,
+                height: 210 * ShibaScene.height / ShibaScene.width,
+                child: AnimatedBuilder(
+                  animation: _drift,
+                  builder: (context, _) => CustomPaint(
+                    painter: MeadowPainter(
+                      part: part,
+                      dark: AppTheme.isDark,
+                      drift: _drift.value,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-        if (festive) ..._skyProps(w, h),
+        ..._skyProps(),
         ...switch (widget.activity) {
-          ShibaActivity.eating => _eating(w, h),
-          ShibaActivity.playing => _playing(w, h),
-          ShibaActivity.sleeping => _sleeping(w, h),
-          ShibaActivity.yawning => _seated(w, h, ShibaPose.yawn),
-          ShibaActivity.waiting => _seated(w, h, ShibaPose.sit),
-          ShibaActivity.resting => _seated(w, h, ShibaPose.happy),
-          ShibaActivity.celebrating => _seated(w, h, ShibaPose.happy),
+          ShibaActivity.eating => _eating(),
+          ShibaActivity.playing => _playing(),
+          ShibaActivity.sleeping => _sleeping(),
+          ShibaActivity.yawning => _seated(ShibaPose.yawn),
+          ShibaActivity.waiting => _seated(ShibaPose.sit),
+          ShibaActivity.resting => _seated(ShibaPose.happy),
+          ShibaActivity.celebrating => _seated(ShibaPose.happy),
         },
       ],
     );
   }
 
-  double get _ground => MeadowPainter.groundInset - 6;
+  Widget _bowl(double width, {bool full = false}) => _svg(
+        switch (full ? 3 : widget.fill) {
+          <= 0 => ShibaSceneArt.bowlEmpty,
+          1 => ShibaSceneArt.bowlLow,
+          2 => ShibaSceneArt.bowlHalf,
+          _ => ShibaSceneArt.bowlFull,
+        },
+        width,
+        width * 0.56,
+      );
 
-  Widget _bowl(double width, {bool full = false}) {
-    final fill = full ? 3 : widget.fill;
-    final svg = switch (fill) {
-      <= 0 => ShibaSceneArt.bowlEmpty,
-      1 => ShibaSceneArt.bowlLow,
-      2 => ShibaSceneArt.bowlHalf,
-      _ => ShibaSceneArt.bowlFull,
-    };
-    return _svg('bowl$fill', svg, width, width * 0.56);
-  }
-
-  /// Duduk di tengah dengan mangkuk di sampingnya; hiasan hari spesial di sisi kiri.
-  List<Widget> _seated(double w, double h, ShibaPose pose) {
-    final size = (h - 34) / ShibaArt.aspect(pose);
-    final left = (w - size) / 2 - 14;
+  /// Duduk dengan mangkuk di sampingnya; hiasan hari spesial di sisi kiri.
+  List<Widget> _seated(ShibaPose pose) {
+    const size = 64.0;
     final prop = switch (widget.holiday) {
-      Holiday.independence => _svg('flag', ShibaSceneArt.flag, 41, 88),
-      Holiday.birthday => _svg('cake', ShibaSceneArt.cake, 62, 70),
+      Holiday.independence => _svg(ShibaSceneArt.flag, 21, 45),
+      Holiday.birthday => _svg(ShibaSceneArt.cake, 31, 35),
       _ => null,
     };
+    final left = prop == null ? 20.0 : 31.0;
     return [
-      if (prop != null) Positioned(left: left - 58, bottom: _ground - 2, child: prop),
+      if (prop != null) Positioned(left: 4, bottom: _ground - 1, child: prop),
+      Positioned(left: left, bottom: _ground, child: ReactiveShiba(pose: pose, size: size)),
       Positioned(
-        left: left,
-        bottom: _ground,
-        child: ReactiveShiba(pose: pose, size: size, onTap: widget.onTap),
+        left: left + size + 1,
+        bottom: _ground - 1,
+        child: _bowl(prop == null ? 38 : 28),
       ),
-      Positioned(left: left + size - 2, bottom: _ground - 2, child: _bowl(74)),
     ];
   }
 
-  List<Widget> _skyProps(double w, double h) => switch (widget.holiday) {
+  List<Widget> _skyProps() => switch (widget.holiday) {
         Holiday.eid => [
-            for (final (x, y, s) in const [(0.07, 0.0, 1.0), (0.17, 14.0, 0.8), (0.67, 4.0, 0.92)])
-              Positioned(
-                left: w * x,
-                top: y - 6,
-                child: _svg('ketupat$x', ShibaSceneArt.ketupat, 36 * s, 69 * s),
-              ),
+            for (final (x, y, s) in const [(6.0, -3.0, 0.46), (100.0, 1.0, 0.40)])
+              Positioned(left: x, top: y, child: _svg(ShibaSceneArt.ketupat, 36 * s, 69 * s)),
           ],
         Holiday.newYear => [
-            for (final (x, y) in const [(0.03, 12.0), (0.59, 22.0)])
+            for (final (x, y) in const [(2.0, 6.0), (82.0, 10.0)])
               Positioned(
-                left: w * x,
+                left: x,
                 top: y,
                 child: AnimatedBuilder(
                   animation: _loop,
                   builder: (context, child) {
-                    final p = (_loop.value * 3 + x) % 1.0;
+                    final p = (_loop.value * 3 + x / 100) % 1.0;
                     return Opacity(
-                      opacity: _loop.isAnimating ? (1 - p).clamp(0.0, 1.0) : 1,
+                      opacity: _loop.isAnimating ? 1 - p : 1,
                       child: Transform.scale(
                         scale: _loop.isAnimating ? 0.5 + 0.6 * Curves.easeOut.transform(p) : 1,
                         child: child,
                       ),
                     );
                   },
-                  child: _svg('fireworks$x', ShibaSceneArt.fireworks, 84, 50),
+                  child: _svg(ShibaSceneArt.fireworks, 42, 25),
                 ),
               ),
           ],
         _ => const [],
       };
 
-  /// Pembungkus pose tampak samping: ketukan membuatnya melompat kecil.
-  Widget _tappable({required double width, required double height, required Widget child}) =>
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _tapped,
-        child: AnimatedBuilder(
-          animation: _hop,
-          builder: (context, child) => Transform.translate(
-            offset: Offset(0, -9 * math.sin(_hop.value * math.pi)),
-            child: child,
-          ),
-          child: SizedBox(width: width, height: height, child: child),
-        ),
-      );
-
   /// Sudut bergelombang: [turns] kali per putaran [_loop].
   double _sway(double amplitude, int turns) =>
       _loop.isAnimating ? amplitude * math.sin(_loop.value * 2 * math.pi * turns) : 0;
 
-  List<Widget> _eating(double w, double h) {
-    final c = ShibaCoat.of(dark: AppTheme.isDark);
-    final dh = h - 26, dw = dh / ShibaSceneArt.standAspect;
-    final unit = dw / 288;
-    final back = _svg('standBack', ShibaSceneArt.standBack(c), dw, dh);
-    final tail = _svg('standTail', ShibaSceneArt.standTail(c), dw, dh);
-    final body = _svg('standBody', ShibaSceneArt.standBody(c), dw, dh);
-    final head = _svg('eatHead', ShibaSceneArt.eatHead(c), dw, dh);
+  List<Widget> _eating() {
+    final look = ShibaArt.look(dark: AppTheme.isDark);
+    const dh = 66.0, dw = dh / ShibaSceneArt.standAspect, unit = dw / 288;
+    final back = _svg(ShibaSceneArt.standBack(look), dw, dh);
+    final tail = _svg(ShibaSceneArt.standTail(look), dw, dh);
+    final body = _svg(ShibaSceneArt.standBody(look), dw, dh);
+    final head = _svg(ShibaSceneArt.eatHead(look), dw, dh);
     final bowl = _bowl(88.6 * unit, full: true);
     return [
       Positioned(
-        left: (w - dw) / 2,
-        bottom: _ground - 4,
-        child: _tappable(
-          width: dw,
-          height: dh,
-          child: AnimatedBuilder(
-            animation: _loop,
-            builder: (context, _) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                back,
-                Transform.rotate(
-                  angle: _sway(0.13, 9),
-                  alignment: ShibaSceneArt.standTailPivot,
-                  child: tail,
-                ),
-                body,
-                Transform.rotate(
-                  angle: _loop.isAnimating ? -0.05 + _sway(0.05, 14) : 0,
-                  alignment: ShibaSceneArt.standHeadPivot,
-                  child: head,
-                ),
-                Positioned(left: 203.7 * unit, top: 112.5 * unit, child: bowl),
-              ],
-            ),
+        left: (ShibaScene.width - dw) / 2,
+        bottom: _ground - 1,
+        width: dw,
+        height: dh,
+        child: AnimatedBuilder(
+          animation: _loop,
+          builder: (context, _) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              back,
+              Transform.rotate(
+                angle: _sway(0.13, 9),
+                alignment: ShibaSceneArt.standTailPivot,
+                child: tail,
+              ),
+              body,
+              Transform.rotate(
+                angle: _loop.isAnimating ? -0.05 + _sway(0.05, 14) : 0,
+                alignment: ShibaSceneArt.standHeadPivot,
+                child: head,
+              ),
+              Positioned(left: 203.7 * unit, top: 112.5 * unit, child: bowl),
+            ],
           ),
         ),
       ),
     ];
   }
 
-  List<Widget> _playing(double w, double h) {
-    final c = ShibaCoat.of(dark: AppTheme.isDark);
-    final dh = h - 24, dw = dh / ShibaSceneArt.playAspect;
-    final unit = dw / 290;
-    final left = (w - dw) / 2 + 22;
-    final back = _svg('playBack', ShibaSceneArt.playBack(c), dw, dh);
-    final tail = _svg('playTail', ShibaSceneArt.playTail(c), dw, dh);
-    final body = _svg('playBody', ShibaSceneArt.playBody(c), dw, dh);
-    final ball = _svg('ball', ShibaSceneArt.ball, 32 * unit, 32 * unit);
+  List<Widget> _playing() {
+    final look = ShibaArt.look(dark: AppTheme.isDark);
+    const dh = 64.0, dw = dh / ShibaSceneArt.playAspect, unit = dw / 290;
+    const ballSize = 61.5 * unit;
+    final back = _svg(ShibaSceneArt.playBack(look), dw, dh);
+    final tail = _svg(ShibaSceneArt.playTail(look), dw, dh);
+    final body = _svg(ShibaSceneArt.playBody(look), dw, dh);
+    final ball = _svg(ShibaSceneArt.ball, ballSize, ballSize);
     return [
-      Positioned(left: left - 58, bottom: _ground - 2, child: _bowl(62)),
       Positioned(
-        left: left,
-        bottom: _ground - 4,
-        child: _tappable(
-          width: dw,
-          height: dh,
-          child: AnimatedBuilder(
-            animation: _loop,
-            builder: (context, _) {
-              // Dua lompatan kecil mengajak main, lalu bolanya bergulir sedikit dan kembali.
-              final p = (_loop.value * 2) % 1.0;
-              final hop = !_loop.isAnimating || p < 0.72
-                  ? 0.0
-                  : math.sin((p - 0.72) / 0.14 * math.pi).abs() * 6;
-              final roll = !_loop.isAnimating || p < 0.3 || p > 0.7
-                  ? 0.0
-                  : math.sin((p - 0.3) / 0.4 * math.pi) * 12;
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Transform.translate(
-                    offset: Offset(0, -hop),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        back,
-                        Transform.rotate(
-                          angle: _sway(0.18, 16),
-                          alignment: ShibaSceneArt.playTailPivot,
-                          child: tail,
-                        ),
-                        body,
-                      ],
-                    ),
+        left: 5,
+        bottom: _ground - 1,
+        width: dw,
+        height: dh,
+        child: AnimatedBuilder(
+          animation: _loop,
+          builder: (context, _) {
+            // Dua lompatan kecil mengajak main, lalu bolanya berguling sedikit dan kembali.
+            final p = (_loop.value * 2) % 1.0;
+            final hop = !_loop.isAnimating || p < 0.72
+                ? 0.0
+                : math.sin((p - 0.72) / 0.14 * math.pi).abs() * 4;
+            final roll = !_loop.isAnimating || p < 0.3 || p > 0.7
+                ? 0.0
+                : math.sin((p - 0.3) / 0.4 * math.pi) * 5;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Transform.translate(
+                  offset: Offset(0, -hop),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      back,
+                      Transform.rotate(
+                        angle: _sway(0.18, 16),
+                        alignment: ShibaSceneArt.playTailPivot,
+                        child: tail,
+                      ),
+                      body,
+                    ],
                   ),
-                  Positioned(
-                    left: 238 * unit + roll,
-                    top: 143 * unit,
-                    child: Transform.rotate(angle: roll / 9, child: ball),
-                  ),
-                ],
-              );
-            },
-          ),
+                ),
+                Positioned(
+                  left: 235.2 * unit + roll,
+                  top: 117.2 * unit,
+                  child: Transform.rotate(angle: roll / 9, child: ball),
+                ),
+              ],
+            );
+          },
         ),
       ),
     ];
   }
 
-  List<Widget> _sleeping(double w, double h) {
-    final c = ShibaCoat.of(dark: AppTheme.isDark);
-    final dh = h - 34, dw = dh / ShibaSceneArt.curlAspect;
-    final left = (w - dw) / 2 - 10;
-    final body = _svg('curlBody', ShibaSceneArt.curlBody(c), dw, dh);
-    final front = _svg('curlFront', ShibaSceneArt.curlFront(c), dw, dh);
+  List<Widget> _sleeping() {
+    final look = ShibaArt.look(dark: AppTheme.isDark);
+    const dh = 58.0, dw = dh / ShibaSceneArt.curlAspect;
+    final body = _svg(ShibaSceneArt.curlBody(look), dw, dh);
+    final front = _svg(ShibaSceneArt.curlFront(look), dw, dh);
     return [
       Positioned(
-        left: left,
-        bottom: _ground - 6,
-        child: _tappable(
-          width: dw,
-          height: dh,
-          child: AnimatedBuilder(
-            animation: _loop,
-            builder: (context, _) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Transform.scale(
-                  scaleY: 1 + (_loop.isAnimating ? 0.018 + _sway(0.018, 2) : 0),
-                  alignment: ShibaSceneArt.curlPivot,
-                  child: body,
-                ),
-                front,
-                if (_loop.isAnimating)
-                  Positioned.fill(child: CustomPaint(painter: SleepLettersPainter(_loop.value * 2))),
-              ],
-            ),
+        left: 6,
+        bottom: _ground - 2,
+        width: dw,
+        height: dh,
+        child: AnimatedBuilder(
+          animation: _loop,
+          builder: (context, _) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Transform.scale(
+                scaleY: 1 + (_loop.isAnimating ? 0.018 + _sway(0.018, 2) : 0),
+                alignment: ShibaSceneArt.curlPivot,
+                child: body,
+              ),
+              front,
+              if (_loop.isAnimating)
+                Positioned.fill(child: CustomPaint(painter: SleepLettersPainter(_loop.value * 2))),
+            ],
           ),
         ),
       ),
-      Positioned(left: left + dw + 2, bottom: _ground - 2, child: _bowl(62)),
+      Positioned(right: 3, bottom: _ground, child: _bowl(34)),
     ];
   }
 }
@@ -372,8 +342,8 @@ class SleepLettersPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     for (var i = 0; i < 2; i++) {
       final p = (phase + i / 2) % 1.0;
-      final s = size.height * (0.07 + 0.05 * p);
-      final x = size.width * (0.40 + 0.09 * p), y = size.height * (0.24 - 0.30 * p);
+      final s = size.height * (0.09 + 0.06 * p);
+      final x = size.width * (0.40 + 0.09 * p), y = size.height * (0.22 - 0.30 * p);
       canvas.drawPath(
         Path()
           ..moveTo(x, y)
@@ -383,7 +353,7 @@ class SleepLettersPainter extends CustomPainter {
         Paint()
           ..color = const Color(0xFFFFD166).withValues(alpha: math.sin(p * math.pi).clamp(0.0, 1.0))
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.6
+          ..strokeWidth = 1.7
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );

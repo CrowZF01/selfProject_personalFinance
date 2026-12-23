@@ -31,6 +31,7 @@ import '../../core/logic/shiba_mood.dart';
 import '../../models/recurring_model.dart';
 import '../../widgets/safe_to_spend_card.dart';
 import '../planning/budget_screen.dart';
+import '../profile/shiba_profile_screen.dart';
 import '../../widgets/reactive_shiba.dart';
 import '../../core/utils/haptics.dart';
 
@@ -378,7 +379,16 @@ class DashboardScreenState extends State<DashboardScreen> {
                         _buildFilterActiveBanner(),
                       ],
                       const SizedBox(height: 14),
-                      FadeInSlide(index: 1, child: ShibaCard(transactions: _transactions)),
+                      FadeInSlide(
+                        index: 1,
+                        child: ShibaCard(
+                          transactions: _transactions,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const ShibaProfileScreen()),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       FadeInSlide(index: 1, child: _buildSafeToSpend()),
                       if (_accounts.isNotEmpty) ...[

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:finlix/core/logic/accessories.dart';
 import 'package:finlix/core/logic/daily_allowance.dart';
 import 'package:finlix/core/logic/period_recap.dart';
 import 'package:finlix/core/logic/pin_hash.dart';
@@ -203,20 +202,6 @@ void main() {
       expect(PinHash.lockout(6), const Duration(minutes: 1));
       expect(PinHash.lockout(50), const Duration(minutes: 16));
     });
-  });
-
-  test('Streak terpanjang membuka aksesori', () {
-    final days = [
-      for (var i = 0; i < 7; i++) tx(1, DateTime(2026, 11, 28 + i, 12)),
-      tx(1, DateTime(2026, 12, 20)),
-      tx(1, DateTime(2026, 12, 21)),
-    ];
-    final best = ShibaAccessory.bestStreak(days);
-    expect(best, 7);
-    expect(ShibaAccessory.isUnlocked('glasses', best), isTrue);
-    expect(ShibaAccessory.isUnlocked('flower', best), isFalse);
-    expect(ShibaAccessory.isUnlocked('tidak-ada', 999), isFalse);
-    expect(ShibaAccessory.bestStreak(const []), 0);
   });
 
   group('Jadwal notifikasi', () {

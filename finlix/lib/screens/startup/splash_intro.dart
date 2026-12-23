@@ -41,6 +41,7 @@ class _SplashIntroState extends State<SplashIntro>
           width: _shibaW,
           height: _shibaH,
           excludeFromSemantics: true,
+          allowDrawingOutsideViewBox: true,
         );
     return [layer(p.tail), layer(p.torso), layer(p.head)];
   }();

@@ -140,10 +140,8 @@ class AppColors {
   static List<Color> get bgGradient => isDark
       ? const [Color(0xFF241D1A), Color(0xFF1F1916), Color(0xFF1B1513)]
       : const [Color(0xFFFFF3E4), Color(0xFFFFE9D6), Color(0xFFFFE2E0)];
-  static Color get blobA =>
-      isDark ? const Color(0x40C98445) : const Color(0xFFFFD9B0);
-  static Color get blobB =>
-      isDark ? const Color(0x2EFF9FB0) : const Color(0xFFFFC9D9);
-  static Color get blobC =>
-      isDark ? const Color(0x2AE8A062) : const Color(0xFFFFE6B8);
+
+  /// Jejak kaki di latar halaman.
+  static Color get pawPattern =>
+      isDark ? const Color(0x26E8A062) : const Color(0x5CE9A877);
 }

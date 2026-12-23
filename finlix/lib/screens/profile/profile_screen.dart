@@ -29,7 +29,6 @@ import '../lock/pin_setup_screen.dart';
 import '../planning/budget_screen.dart';
 import '../planning/categories_screen.dart';
 import '../planning/recurring_screen.dart';
-import 'accessory_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onHomeTap;
@@ -1813,13 +1812,6 @@ class ProfileScreenState extends State<ProfileScreen> {
                           title: AppStrings.t('shiba.title'),
                           subtitle: AppStrings.t('shiba.tile_sub'),
                           onTap: () => _open(const ShibaProfileScreen()),
-                          trailing: _chevron(),
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.checkroom_rounded,
-                          title: AppStrings.t('acc.title'),
-                          subtitle: AppStrings.t('acc.tile_sub'),
-                          onTap: () => _open(const AccessoryScreen()),
                           trailing: _chevron(),
                         ),
                         _buildSettingsTile(

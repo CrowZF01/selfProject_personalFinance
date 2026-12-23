@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:finlix/core/art/shiba_art.dart';
 import 'package:finlix/core/art/sticker_art.dart';
 import 'package:finlix/core/data/default_categories.dart';
 import 'package:finlix/core/l10n/app_strings.dart';
-import 'package:finlix/core/logic/accessories.dart';
 import 'package:finlix/core/logic/daily_allowance.dart';
 import 'package:finlix/core/utils/budget_period.dart';
 import 'package:finlix/models/category_model.dart';
 import 'package:finlix/screens/lock/pin_entry.dart';
 import 'package:finlix/widgets/safe_to_spend_card.dart';
-import 'package:finlix/widgets/shiba_mascot.dart';
 import 'package:finlix/widgets/spending_calendar.dart';
 
 const _petCare = CategoryModel(
@@ -53,17 +50,6 @@ void main() {
         expect(StickerArt.all[key]?.bg, isNotNull, reason: key);
       }
     });
-  });
-
-  testWidgets('semua aksesori bisa digambar di kepala shiba', (tester) async {
-    addTearDown(() => ShibaArt.accessory.value = ShibaAccessory.none);
-    for (final a in ShibaAccessory.all) {
-      ShibaArt.accessory.value = a.id;
-      await tester.pumpWidget(_app(const ShibaMascot(pose: ShibaPose.peek, size: 120)));
-      await tester.pump();
-      expect(tester.takeException(), isNull, reason: a.id);
-      expect(AppStrings.idKeys, contains('acc.${a.id}'));
-    }
   });
 
   test('Tingkat warna kalender', () {

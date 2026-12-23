@@ -1,18 +1,23 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:finlix/core/art/shiba_art.dart';
+import 'package:finlix/core/art/shiba_look.dart';
+import 'package:finlix/core/art/shiba_scene_art.dart';
 import 'package:finlix/core/art/shiba_walk.dart';
+import 'package:finlix/core/art/shiba_wear_art.dart';
 import 'package:finlix/core/l10n/app_strings.dart';
-import 'package:finlix/core/logic/accessories.dart';
 import 'package:finlix/core/logic/shiba_day.dart';
 import 'package:finlix/core/services/shiba_moments.dart';
 import 'package:finlix/core/services/shiba_prefs.dart';
 import 'package:finlix/models/transaction_model.dart';
+import 'package:finlix/screens/profile/shiba_profile_screen.dart';
 import 'package:finlix/widgets/glass_card.dart';
 import 'package:finlix/widgets/receipt_field.dart';
 import 'package:finlix/widgets/shiba_card.dart';
+import 'package:finlix/widgets/shiba_mascot.dart';
 import 'package:finlix/widgets/shiba_refresh.dart';
 import 'package:finlix/widgets/shiba_scene.dart';
 import 'package:finlix/widgets/walking_shiba.dart';
@@ -63,16 +68,16 @@ void main() {
       expect(Holiday.forDate(DateTime(2027, 5, 5), birthday: 'rusak'), isNull);
     });
 
-    test('hari spesial mengganti aksesori sementara tanpa menghapus pilihan', () {
+    test('hari spesial mengganti topi sementara tanpa menghapus pilihan', () {
       addTearDown(() {
-        ShibaArt.accessory.value = ShibaAccessory.none;
+        ShibaArt.outfit.value = const ShibaOutfit();
         ShibaPrefs.refreshDay(DateTime(2026, 12, 23));
       });
-      ShibaArt.accessory.value = 'crown';
+      ShibaArt.outfit.value = const ShibaOutfit(head: 'crown', neck: 'scarf');
       ShibaPrefs.refreshDay(DateTime(2027, 8, 17));
-      expect(ShibaArt.worn, 'band');
+      expect(ShibaArt.worn, const ShibaOutfit(head: 'band', neck: 'scarf'));
       ShibaPrefs.refreshDay(DateTime(2027, 8, 18));
-      expect(ShibaArt.worn, 'crown');
+      expect(ShibaArt.worn, const ShibaOutfit(head: 'crown', neck: 'scarf'));
     });
   });
 
@@ -95,14 +100,12 @@ void main() {
         DayPart part, {
         bool fed = true,
         bool eating = false,
-        bool awake = false,
         Holiday? holiday,
       }) =>
-          shibaActivity(part: part, fed: fed, eating: eating, awake: awake, holiday: holiday);
+          shibaActivity(part: part, fed: fed, eating: eating, holiday: holiday);
       expect(act(DayPart.night, eating: true), ShibaActivity.eating);
       expect(act(DayPart.night, holiday: Holiday.eid), ShibaActivity.celebrating);
       expect(act(DayPart.night, fed: false), ShibaActivity.sleeping);
-      expect(act(DayPart.night, fed: false, awake: true), ShibaActivity.waiting);
       expect(act(DayPart.day, fed: false), ShibaActivity.waiting);
       expect(act(DayPart.morning), ShibaActivity.yawning);
       expect(act(DayPart.day), ShibaActivity.playing);
@@ -149,22 +152,114 @@ void main() {
 
   test('nama shiba dipakai di teks', () {
     addTearDown(() => AppStrings.shibaName.value = '');
-    expect(AppStrings.t('bowl.title'), 'Mangkuk Shiba');
+    expect(AppStrings.t('analytics.insight_title'), 'Kata Shiba');
     AppStrings.shibaName.value = 'Mochi';
-    expect(AppStrings.t('bowl.title'), 'Mangkuk Mochi');
+    expect(AppStrings.t('analytics.insight_title'), 'Kata Mochi');
     expect(AppStrings.t('push.evening_title'), contains('Mochi'));
   });
 
-  testWidgets('aksesori dan koin tergambar di shiba berjalan', (tester) async {
-    for (final id in [...ShibaAccessory.all.map((a) => a.id), 'band']) {
-      await tester.pumpWidget(_app(
-        CustomPaint(
-          size: const Size(135, 100),
-          painter: ShibaWalkPainter(phase: 0.2, dark: false, accessory: id, coin: true),
-        ),
-      ));
-      expect(tester.takeException(), isNull, reason: id);
-    }
+  group('Setelan', () {
+    test('semua pilihan punya nama di kedua bahasa dan gambar di semua pose', () {
+      ShibaOutfit.choices.forEach((slot, ids) {
+        for (final id in ids) {
+          final key = 'wear.${slot.name}.$id';
+          expect(AppStrings.idKeys, contains(key));
+          expect(AppStrings.enKeys, contains(key));
+        }
+      });
+      const c = ShibaOutfit.choices;
+      Iterable<String> items(WearSlot slot) => c[slot]!.where((id) => id != ShibaOutfit.none);
+      expect(ShibaWearArt.frontHead.keys, containsAll(items(WearSlot.head)));
+      expect(ShibaWearArt.sideHead.keys, containsAll(items(WearSlot.head)));
+      expect(ShibaWearArt.frontEye.keys, containsAll(items(WearSlot.eye)));
+      expect(ShibaWearArt.sideEye.keys, containsAll(items(WearSlot.eye)));
+      for (final art in [
+        ShibaWearArt.frontNeck,
+        ShibaWearArt.sideNeck,
+        ShibaWearArt.sideHang,
+        ShibaWearArt.curlNeck,
+      ]) {
+        expect(art.keys, containsAll(items(WearSlot.neck)));
+      }
+      for (final art in [
+        ShibaWearArt.tops,
+        ShibaWearArt.frontTop,
+        ShibaWearArt.sideTop,
+        ShibaWearArt.curlTop,
+      ]) {
+        expect(art.keys, containsAll(items(WearSlot.top)));
+      }
+      expect(ShibaWearArt.feet.keys, containsAll(items(WearSlot.feet)));
+      expect(ShibaWearArt.frontFeet.keys, containsAll(items(WearSlot.feet)));
+    });
+
+    test('disimpan dan dibaca kembali; id asing diabaikan', () {
+      const outfit = ShibaOutfit(head: 'beanie', top: 'sweater', coat: 'cream');
+      expect(ShibaOutfit.decode(outfit.encode()), outfit);
+      expect(ShibaOutfit.decode(''), const ShibaOutfit());
+      expect(ShibaOutfit.decode('topi-aneh,sun'), const ShibaOutfit(eye: 'sun'));
+    });
+
+    test('aksesori versi lama ikut terbawa', () {
+      expect(ShibaOutfit.fromOldAccessory('glasses'), const ShibaOutfit(eye: 'round'));
+      expect(ShibaOutfit.fromOldAccessory('party'), const ShibaOutfit(head: 'party'));
+      expect(ShibaOutfit.fromOldAccessory('none'), const ShibaOutfit());
+    });
+
+    test('bulu mengikuti tema kecuali warnanya dipilih sendiri', () {
+      ShibaCoat coat(String id, bool dark) => ShibaLook(ShibaOutfit(coat: id), dark: dark).c;
+      expect(coat('auto', false), ShibaCoat.orange);
+      expect(coat('auto', true), ShibaCoat.black);
+      expect(coat('cream', true), ShibaCoat.creamy);
+      expect(coat('orange', true), ShibaCoat.orange);
+    });
+
+    testWidgets('setiap barang tergambar duduk, samping, dan berjalan', (tester) async {
+      for (final MapEntry(key: slot, value: ids) in ShibaOutfit.choices.entries) {
+        for (final id in ids) {
+          final outfit = const ShibaOutfit().wear(slot, id);
+          final look = ShibaLook(outfit, dark: false);
+          await tester.pumpWidget(_app(
+            Column(
+              children: [
+                ShibaMascot(pose: ShibaPose.sit, size: 60, outfit: outfit),
+                ShibaCloseUp(slot: slot, outfit: outfit),
+                for (final svg in [
+                  ShibaSceneArt.standBody(look),
+                  ShibaSceneArt.eatHead(look),
+                  ShibaSceneArt.playBody(look),
+                  ShibaSceneArt.curlFront(look),
+                ])
+                  SvgPicture.string(svg, height: 40),
+                CustomPaint(
+                  size: const Size(135, 100),
+                  painter: ShibaWalkPainter(phase: 0.2, look: look, coin: true),
+                ),
+              ],
+            ),
+          ));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '$slot $id');
+        }
+      }
+    });
+
+    testWidgets('halaman shiba: mencoba tidak langsung mengganti setelan', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(home: ShibaProfileScreen()));
+      expect(find.text(AppStrings.t('wear.worn')), findsOneWidget);
+      await tester.tap(find.text(AppStrings.t('wear.head.crown')));
+      await tester.pump();
+      expect(find.text(AppStrings.t('wear.wear')), findsOneWidget);
+      expect(ShibaArt.outfit.value, const ShibaOutfit());
+      await tester.tap(find.text(AppStrings.t('wear.feet')));
+      await tester.pump();
+      expect(find.text(AppStrings.t('wear.feet.boots')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   testWidgets('transaksi tersimpan: shiba lari membawa koin', (tester) async {

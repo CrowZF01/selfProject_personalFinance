@@ -32,11 +32,15 @@ class ReactiveShiba extends StatefulWidget {
     required this.pose,
     this.size = 88,
     this.onTap,
+    this.outfit,
   });
 
   final ShibaPose pose;
   final double size;
   final VoidCallback? onTap;
+
+  /// Setelan yang ditampilkan; bawaan: yang sedang dipakai.
+  final ShibaOutfit? outfit;
 
   @override
   State<ReactiveShiba> createState() => _ReactiveShibaState();
@@ -70,8 +74,10 @@ class _ReactiveShibaState extends State<ReactiveShiba>
   _Act _kind = _Act.hop;
   final List<DateTime> _taps = [];
 
-  // Cache lapisan SVG per tema supaya tidak diurai ulang tiap frame.
-  final Map<String, List<Widget>> _layerCache = {};
+  // Gambar tiap lapisan yang sedang dan yang terakhir tampil. Gambar baru dimuat sesaat setelah
+  // dipasang; selama itu gambar lama tetap terlihat supaya shiba tidak berkedip saat berganti baju.
+  final Map<String, String> _shown = {};
+  final Map<String, String> _previous = {};
 
   static final _bounce = TweenSequence<double>([
     TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.16), weight: 25),
@@ -167,23 +173,28 @@ class _ReactiveShibaState extends State<ReactiveShiba>
     super.dispose();
   }
 
-  /// Lapisan [ekor, badan, kepala] untuk pose badan penuh pada tema [dark].
-  List<Widget> _layers(ShibaParts parts, ShibaPose pose, bool dark) {
-    return _layerCache.putIfAbsent('${pose.name}-$dark-${widget.size}${ShibaArt.accessoryKey}', () {
-      final h = widget.size * ShibaArt.aspect(pose);
-      Widget layer(String name, String svg) => SvgPicture.string(
-            svg,
-            key: ValueKey('shiba-$name-${pose.name}-${dark ? 'dark' : 'light'}${ShibaArt.accessoryKey}'),
-            width: widget.size,
-            height: h,
-            excludeFromSemantics: true,
-          );
-      return [
-        layer('tail', parts.tail),
-        layer('torso', parts.torso),
-        layer('head', parts.head),
-      ];
-    });
+  /// Satu lapisan (ekor, badan, atau kepala) setinggi [h].
+  Widget _layer(String name, String svg, double h) {
+    final last = _shown[name];
+    if (last != svg) {
+      if (last != null) _previous[name] = last;
+      _shown[name] = svg;
+    }
+    SvgPicture picture(String svg, {WidgetBuilder? whileLoading}) => SvgPicture.string(
+          svg,
+          key: ValueKey(svg),
+          width: widget.size,
+          height: h,
+          excludeFromSemantics: true,
+          // Topi boleh sedikit keluar dari kotak gambar.
+          allowDrawingOutsideViewBox: true,
+          placeholderBuilder: whileLoading,
+        );
+    final previous = _previous[name];
+    return picture(
+      svg,
+      whileLoading: previous == null ? null : (_) => picture(previous),
+    );
   }
 
   @override
@@ -205,7 +216,14 @@ class _ReactiveShibaState extends State<ReactiveShiba>
         : widget.pose;
     final h = widget.size * ShibaArt.aspect(shownPose);
     final full = ShibaArt.isFullBody(shownPose);
-    final parts = full ? ShibaArt.parts(shownPose, dark: dark) : null;
+    final parts = full ? ShibaArt.parts(shownPose, dark: dark, outfit: widget.outfit) : null;
+    final layers = parts == null
+        ? null
+        : [
+            _layer('tail', parts.tail, h),
+            _layer('torso', parts.torso, h),
+            _layer('head', parts.head, h),
+          ];
     final sleepy = shownPose == ShibaPose.sleepy;
     final joyful = ShibaArt.isJoyful(shownPose);
 
@@ -217,8 +235,8 @@ class _ReactiveShibaState extends State<ReactiveShiba>
         height: h,
         child: AnimatedBuilder(
           animation: Listenable.merge([_idle, _tap, _act, _wag]),
-          child: parts == null
-              ? ShibaMascot(pose: shownPose, size: widget.size)
+          child: layers == null
+              ? ShibaMascot(pose: shownPose, size: widget.size, outfit: widget.outfit)
               : null,
           builder: (context, child) {
             final idle = math.sin(_idle.value * 2 * math.pi);
@@ -271,8 +289,7 @@ class _ReactiveShibaState extends State<ReactiveShiba>
                             : 0.10 * math.sin(w);
 
             final Widget body;
-            if (parts != null) {
-              final layers = _layers(parts, shownPose, dark);
+            if (layers != null) {
               body = SizedBox(
                 width: widget.size,
                 height: h,
@@ -313,7 +330,7 @@ class _ReactiveShibaState extends State<ReactiveShiba>
                         (_tap.isAnimating ? 6 * math.sin(t * math.pi) : 0),
                   ),
                   child: Transform.rotate(
-                    angle: parts != null ? tapWiggle * 0.4 : 0,
+                    angle: layers != null ? tapWiggle * 0.4 : 0,
                     alignment: Alignment.bottomCenter,
                     child: Transform.scale(
                       scale: scale,

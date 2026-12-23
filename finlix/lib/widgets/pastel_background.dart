@@ -5,10 +5,9 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
 import 'glass_card.dart';
 
-/// Latar halaman: gradien krem-aprikot dengan bulatan warna lembut yang bergerak pelan
-/// (di mode gelap: arang hangat). Gerakan ini yang membuat kartu kaca terlihat "cair" karena
-/// warna di belakangnya ikut bergeser. Gerakan berhenti saat Hemat baterai aktif
-/// ([GlassCard.blurEnabled] false) atau saat pengguna memilih mengurangi animasi.
+/// Latar halaman: gradien krem-aprikot (mode gelap: arang hangat) dengan jejak kaki shiba yang
+/// melayang pelan tanpa henti. Gerakannya berhenti saat Hemat baterai aktif
+/// ([GlassCard.blurEnabled] false); jejaknya tetap tampil.
 ///
 /// Taruh di bawah isi layar (mis. `PastelBackground(child: Scaffold(backgroundColor: Colors.transparent, ...))`).
 class PastelBackground extends StatefulWidget {
@@ -24,7 +23,7 @@ class _PastelBackgroundState extends State<PastelBackground>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 18),
+    duration: const Duration(seconds: 20),
   );
 
   // Sengaja tidak mengikuti "kurangi animasi" milik sistem: gerakannya dekoratif dan pelan,
@@ -64,10 +63,20 @@ class _PastelBackgroundState extends State<PastelBackground>
         clipBehavior: Clip.hardEdge,
         fit: StackFit.expand,
         children: [
-          RepaintBoundary(
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) => _buildScene(_controller.value),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: const Alignment(-0.2, -1),
+                end: const Alignment(0.2, 1),
+                colors: AppColors.bgGradient,
+              ),
+            ),
+          ),
+          IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: PawPatternPainter(drift: _controller, color: AppColors.pawPattern),
+              ),
             ),
           ),
           widget.child,
@@ -75,63 +84,66 @@ class _PastelBackgroundState extends State<PastelBackground>
       ),
     );
   }
+}
 
-  Widget _buildScene(double t) {
-    final a = t * 2 * math.pi;
-    return LayoutBuilder(
-      builder: (context, c) {
-        final w = c.maxWidth;
-        final h = c.maxHeight;
-        // Pusat tiap bulatan = titik dasar (pecahan layar) + gerak melingkar/lonjong sebesar
-        // sepertiga layar, sehingga terlihat jelas di layar sempit maupun lebar.
-        Widget blob(double bx, double by, double ax, double ay, double ph,
-            double size, Color color) {
-          final cx = w * (bx + ax * math.sin(a + ph));
-          final cy = h * (by + ay * math.cos(a * 1.0 + ph * 1.3));
-          return Positioned(
-            left: cx - size / 2,
-            top: cy - size / 2,
-            width: size,
-            height: size,
-            child: _blobBody(color),
-          );
-        }
+/// Ubin jejak kaki yang diulang memenuhi layar. Satu putaran [drift] menggeser pola tepat satu ubin
+/// ke kanan atas, jadi awal dan akhir putaran sama persis dan sambungannya tidak terlihat.
+class PawPatternPainter extends CustomPainter {
+  const PawPatternPainter({required this.drift, required this.color}) : super(repaint: drift);
 
-        return Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.hardEdge,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: const Alignment(-0.2, -1),
-                  end: const Alignment(0.2, 1),
-                  colors: AppColors.bgGradient,
-                ),
-              ),
-            ),
-            blob(0.05, 0.08, 0.32, 0.10, 0.0, 340, AppColors.blobA),
-            blob(0.98, 0.40, 0.30, 0.14, 2.0, 360, AppColors.blobB),
-            blob(0.02, 0.85, 0.34, 0.10, 4.0, 360, AppColors.blobC),
-            blob(0.85, 0.92, 0.30, 0.08, 3.0, 300, AppColors.blobA),
-            blob(0.50, 0.50, 0.38, 0.20, 1.5, 260, AppColors.blobB),
-          ],
-        );
-      },
-    );
+  final Animation<double> drift;
+  final Color color;
+
+  static const Size tile = Size(212, 200);
+
+  /// Posisi, kemiringan (derajat), dan skala tiap jejak di dalam satu ubin.
+  static const List<(double, double, double, double)> _spots = [
+    (34, 30, -18, 1.55),
+    (138, 52, 24, 1.2),
+    (84, 104, -30, 1.35),
+    (182, 128, 12, 1.6),
+    (38, 166, 26, 1.2),
+    (128, 172, -14, 1.45),
+  ];
+
+  static final Path _paws = _tilePath();
+
+  static Path _tilePath() {
+    Rect oval(double x, double y, double rx, double ry) =>
+        Rect.fromCenter(center: Offset(x, y), width: rx * 2, height: ry * 2);
+    final paw = Path()
+      ..addOval(oval(0, 3.4, 4.8, 4))
+      ..addOval(oval(-6.4, -0.8, 1.9, 2.4))
+      ..addOval(oval(-2.4, -4.8, 2, 2.6))
+      ..addOval(oval(2.4, -4.8, 2, 2.6))
+      ..addOval(oval(6.4, -0.8, 1.9, 2.4));
+    final path = Path();
+    for (final (x, y, degrees, scale) in _spots) {
+      final place = Matrix4.translationValues(x, y, 0)
+          .multiplied(Matrix4.rotationZ(degrees * math.pi / 180))
+          .multiplied(Matrix4.diagonal3Values(scale, scale, 1));
+      path.addPath(paw.transform(place.storage), Offset.zero);
+    }
+    return path;
   }
 
-  Widget _blobBody(Color color) {
-    return IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color, color.withValues(alpha: 0)],
-            stops: const [0, 0.7],
-          ),
-        ),
-      ),
-    );
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    canvas.clipRect(Offset.zero & size);
+    canvas.translate((drift.value - 1) * tile.width, -drift.value * tile.height);
+    final columns = (size.width / tile.width).ceil() + 1;
+    final rows = (size.height / tile.height).ceil() + 1;
+    for (var column = 0; column < columns; column++) {
+      for (var row = 0; row < rows; row++) {
+        canvas.save();
+        canvas.translate(column * tile.width, row * tile.height);
+        canvas.drawPath(_paws, paint);
+        canvas.restore();
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant PawPatternPainter old) => old.color != color || old.drift != drift;
 }

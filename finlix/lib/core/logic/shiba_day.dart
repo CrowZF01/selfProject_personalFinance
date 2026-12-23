@@ -22,7 +22,7 @@ enum Holiday {
   birthday,
   newYear;
 
-  /// Aksesori yang dipakai hari itu (id di `ShibaArt.accessorySvg`); null = aksesori biasa.
+  /// Hiasan kepala hari itu (id di `ShibaWearArt`); null = topi pilihan sendiri.
   String? get accessory => switch (this) {
         independence => 'band',
         birthday => 'party',
@@ -115,12 +115,11 @@ ShibaActivity shibaActivity({
   required DayPart part,
   required bool fed,
   required bool eating,
-  required bool awake,
   Holiday? holiday,
 }) {
   if (eating) return ShibaActivity.eating;
   if (holiday != null) return ShibaActivity.celebrating;
-  if (part == DayPart.night && !awake) return ShibaActivity.sleeping;
+  if (part == DayPart.night) return ShibaActivity.sleeping;
   if (!fed) return ShibaActivity.waiting;
   return switch (part) {
     DayPart.morning => ShibaActivity.yawning,

@@ -53,7 +53,11 @@ void main() {
             Center(
               child: CustomPaint(
                 size: const Size(135, 100),
-                painter: ShibaWalkPainter(phase: i / 24, dark: dark),
+                painter: ShibaWalkPainter(
+                  phase: i / 24,
+                  look: ShibaArt.look(dark: dark),
+                  dark: dark,
+                ),
               ),
             ),
           );
@@ -182,14 +186,21 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const ValueKey('shiba-head-sit-light')), findsOneWidget);
+      // Key tiap lapisan adalah isi SVG-nya.
+      Finder head(bool dark) =>
+          find.byKey(ValueKey(ShibaArt.parts(ShibaPose.sit, dark: dark)!.head));
+      expect(head(false), findsOneWidget);
       AppTheme.themeNotifier.value = 'dark';
       await tester.pump();
-      expect(find.byKey(const ValueKey('shiba-head-sit-dark')), findsOneWidget);
-      expect(find.byKey(const ValueKey('shiba-head-sit-light')), findsNothing);
+      expect(head(true), findsOneWidget);
+      // Gambar lama hanya boleh ada di dalam gambar baru, sebagai pengganti selama dimuat.
+      expect(
+        head(false).evaluate().length,
+        find.descendant(of: head(true), matching: head(false)).evaluate().length,
+      );
       AppTheme.themeNotifier.value = 'warm_peach';
       await tester.pump();
-      expect(find.byKey(const ValueKey('shiba-tail-sit-light')), findsOneWidget);
+      expect(head(false), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

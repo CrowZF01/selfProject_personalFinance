@@ -5,21 +5,21 @@ import '../core/theme/app_theme.dart';
 
 export '../core/art/shiba_art.dart' show ShibaPose;
 
-/// Kepala shiba memakai aksesori [id], apa pun aksesori yang sedang dipilih (untuk daftar pilihan).
-class AccessoryPreview extends StatelessWidget {
-  const AccessoryPreview({super.key, required this.id, this.size = 72});
+/// Potongan dekat bagian [slot] dari [outfit], untuk ubin pilihan di halaman shiba.
+class ShibaCloseUp extends StatelessWidget {
+  const ShibaCloseUp({super.key, required this.slot, required this.outfit});
 
-  final String id;
-  final double size;
+  final WearSlot slot;
+  final ShibaOutfit outfit;
 
   @override
   Widget build(BuildContext context) {
-    final dark = AppTheme.isDark;
+    final svg = ShibaArt.closeUp(slot, outfit, dark: AppTheme.isDark);
     return SvgPicture.string(
-      ShibaArt.avatarWith(id, dark: dark),
-      key: ValueKey('accessory-$id-$dark'),
-      width: size,
-      height: size * ShibaArt.aspect(ShibaPose.avatar),
+      svg,
+      key: ValueKey(svg),
+      width: 54,
+      height: 50,
       excludeFromSemantics: true,
     );
   }
@@ -35,11 +35,15 @@ class ShibaMascot extends StatelessWidget {
     required this.pose,
     this.size = 96,
     this.semanticLabel,
+    this.outfit,
   });
 
   final ShibaPose pose;
   final double size;
   final String? semanticLabel;
+
+  /// Setelan yang ditampilkan; bawaan: yang sedang dipakai.
+  final ShibaOutfit? outfit;
 
   /// Dibungkus pendengar tema: widget `const` tidak ikut dibangun ulang saat tema berganti,
   /// jadi tiap widget bergambar/berwarna menyimak [AppTheme.themeNotifier] sendiri.
@@ -52,12 +56,14 @@ class ShibaMascot extends StatelessWidget {
   }
 
   Widget _content(BuildContext context) {
-    final dark = AppTheme.isDark;
+    final svg = ShibaArt.svg(pose, dark: AppTheme.isDark, outfit: outfit);
     // Key wajib: SvgPicture.string tidak memuat ulang gambar bila hanya isi string yang berubah
     // (pembanding loader mengabaikan string), jadi tema baru tidak tampil tanpa key baru.
+    // Topi boleh sedikit keluar dari kotak gambar, jadi pemotongannya dimatikan.
     return SvgPicture.string(
-      ShibaArt.svg(pose, dark: dark),
-      key: ValueKey('shiba-${pose.name}-${dark ? 'dark' : 'light'}${ShibaArt.accessoryKey}'),
+      svg,
+      key: ValueKey(svg),
+      allowDrawingOutsideViewBox: true,
       width: size,
       height: size * ShibaArt.aspect(pose),
       semanticsLabel: semanticLabel,

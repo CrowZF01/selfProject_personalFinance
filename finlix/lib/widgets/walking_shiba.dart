@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/art/shiba_art.dart';
+import '../core/art/shiba_look.dart';
 import '../core/art/shiba_walk.dart';
 import '../core/services/shiba_moments.dart';
 import '../core/theme/app_theme.dart';
@@ -99,9 +100,13 @@ class _WalkingShibaState extends State<WalkingShiba>
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
-      valueListenable: AppTheme.themeNotifier,
-      builder: (context, _, _) => IgnorePointer(
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppTheme.themeNotifier, ShibaArt.wearing]),
+      builder: (context, _) => _walk(ShibaArt.look(dark: AppTheme.isDark)),
+    );
+  }
+
+  Widget _walk(ShibaLook look) => IgnorePointer(
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, _) {
@@ -117,8 +122,8 @@ class _WalkingShibaState extends State<WalkingShiba>
               size: Size(w, w * ShibaWalkPainter.aspect),
               painter: ShibaWalkPainter(
                 phase: (seconds * cadence / ShibaWalkPainter.cycleSeconds) % 1.0,
+                look: look,
                 dark: AppTheme.isDark,
-                accessory: ShibaArt.worn,
                 coin: _running,
               ),
             );
@@ -137,7 +142,5 @@ class _WalkingShibaState extends State<WalkingShiba>
             );
           },
         ),
-      ),
-    );
-  }
+      );
 }

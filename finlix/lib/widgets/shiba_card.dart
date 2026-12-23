@@ -10,12 +10,13 @@ import 'glass_card.dart';
 import 'paw_tap_layer.dart' show drawPaw;
 import 'shiba_scene.dart';
 
-/// Kartu mangkuk makan di Home. Mangkuk terisi setiap kali mencatat; bila lupa, mangkuknya hanya
-/// kosong dan shiba menunggu dengan tenang (tidak ada hukuman).
+/// Kartu kecil shiba di Home; ketuk untuk membuka halamannya. Mangkuk terisi setiap kali mencatat;
+/// bila lupa, mangkuknya hanya kosong dan shiba menunggu dengan tenang (tidak ada hukuman).
 class ShibaCard extends StatefulWidget {
-  const ShibaCard({super.key, required this.transactions, this.now});
+  const ShibaCard({super.key, required this.transactions, this.onTap, this.now});
 
   final List<TransactionModel> transactions;
+  final VoidCallback? onTap;
 
   /// Waktu tetap untuk tes; bawaan: jam HP.
   final DateTime? now;
@@ -28,9 +29,7 @@ class ShibaCard extends StatefulWidget {
 
 class _ShibaCardState extends State<ShibaCard> {
   bool _eating = false;
-  bool _awake = false;
   Timer? _mealTimer;
-  Timer? _awakeTimer;
 
   /// Memeriksa pergantian jam selama Home terbuka.
   Timer? _clock;
@@ -51,7 +50,6 @@ class _ShibaCardState extends State<ShibaCard> {
   void dispose() {
     ShibaMoments.saved.removeListener(_eat);
     _mealTimer?.cancel();
-    _awakeTimer?.cancel();
     _clock?.cancel();
     super.dispose();
   }
@@ -61,15 +59,6 @@ class _ShibaCardState extends State<ShibaCard> {
     setState(() => _eating = true);
     _mealTimer = Timer(ShibaCard.mealTime, () {
       if (mounted) setState(() => _eating = false);
-    });
-  }
-
-  void _wake() {
-    if (DayPart.at(widget.now ?? DateTime.now()) != DayPart.night) return;
-    _awakeTimer?.cancel();
-    setState(() => _awake = true);
-    _awakeTimer = Timer(const Duration(seconds: 8), () {
-      if (mounted) setState(() => _awake = false);
     });
   }
 
@@ -90,82 +79,88 @@ class _ShibaCardState extends State<ShibaCard> {
       part: part,
       fed: bowl.fed,
       eating: _eating,
-      awake: _awake,
       holiday: holiday,
     );
+    final count = {'n': '${bowl.todayCount}'};
     final text = switch (activity) {
       ShibaActivity.eating => AppStrings.t('bowl.eating'),
       ShibaActivity.celebrating => AppStrings.t('bowl.${holiday!.name}'),
+      ShibaActivity.sleeping when bowl.fed => AppStrings.t('bowl.sleeping', args: count),
+      ShibaActivity.sleeping => AppStrings.t('bowl.sleeping_empty'),
       _ when !bowl.fed => AppStrings.t('bowl.empty'),
-      _ => AppStrings.t('bowl.fed', args: {'n': '${bowl.todayCount}'}),
+      _ => AppStrings.t('bowl.fed', args: count),
     };
 
-    return GlassCard(
-      blur: false,
-      radius: 24,
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: ShibaScene(
-              activity: activity,
-              part: part,
-              fill: bowl.fill,
-              holiday: holiday,
-              onTap: _wake,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppStrings.t('bowl.title'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        text,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.4,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+    return Semantics(
+      button: widget.onTap != null,
+      child: GlassCard(
+        blur: false,
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(9, 9, 12, 9),
+        onTap: widget.onTap,
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(17),
+              // Ketukan di gambar ikut membuka halaman shiba, bukan menggoda shibanya.
+              child: IgnorePointer(
+                child: ShibaScene(
+                  activity: activity,
+                  part: part,
+                  fill: bowl.fill,
+                  holiday: holiday,
                 ),
-                const SizedBox(width: 10),
-                Semantics(
-                  label: AppStrings.t(
-                    'bowl.week',
-                    args: {'n': '${bowl.week.where((d) => d).length}'},
-                  ),
-                  child: CustomPaint(
-                    size: const Size(7 * 17, 18),
-                    painter: _WeekPawsPainter(
-                      bowl.week,
-                      on: AppColors.isDark ? AppColors.accent : const Color(0xFFF0A45E),
-                      off: AppColors.trackSurface,
+              ),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppStrings.shibaLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.onSurface,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 1),
+                  Text(
+                    text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Semantics(
+                    label: AppStrings.t(
+                      'bowl.week',
+                      args: {'n': '${bowl.week.where((d) => d).length}'},
+                    ),
+                    child: CustomPaint(
+                      size: const Size(7 * 16, 15),
+                      painter: _WeekPawsPainter(
+                        bowl.week,
+                        on: AppColors.isDark ? AppColors.accent : const Color(0xFFF0A45E),
+                        off: AppColors.trackSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            if (widget.onTap != null)
+              Icon(Icons.chevron_right_rounded, color: AppColors.accentOnSoft),
+          ],
+        ),
       ),
     );
   }
