@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:finlix/core/services/backup_service.dart';
+import 'package:finlix/core/utils/amount_input.dart';
 import 'package:finlix/core/utils/budget_period.dart';
 import 'package:finlix/core/utils/formatters.dart';
 import 'package:finlix/models/account_model.dart';
@@ -46,6 +47,27 @@ void main() {
   test('IDR currency formatting', () {
     AppFormatters.currencyNotifier.value = 'IDR (Rp)';
     expect(AppFormatters.formatCurrency(150000), 'Rp 150.000');
+  });
+
+  test('Periode yang ditampilkan ikut maju saat gajian, kecuali sedang melihat bulan lain', () {
+    final november = BudgetPeriod.anchor(DateTime(2026, 12, 24), 25);
+    final december = BudgetPeriod.anchor(DateTime(2026, 12, 25), 25);
+    expect(november, DateTime(2026, 11, 1));
+    expect(december, DateTime(2026, 12, 1));
+    DateTime follow(DateTime shown, DateTime? previous) =>
+        BudgetPeriod.follow(shown: shown, previous: previous, current: december);
+    expect(follow(november, november), december);
+    expect(follow(DateTime(2026, 8, 1), november), DateTime(2026, 8, 1));
+    expect(follow(DateTime(2026, 12, 23, 9), null), december);
+  });
+
+  test('Nominal rupiah bertitik dibaca utuh', () {
+    AppFormatters.currencyNotifier.value = 'IDR (Rp)';
+    expect(AmountInput.parse('1.500.000'), 1500000);
+    expect(AmountInput.parse('1.500'), 1500);
+    expect(AmountInput.parse(''), isNull);
+    expect(AmountInput.initial(5000000), '5.000.000');
+    expect(AmountInput.initial(0), '');
   });
 
   test('BudgetPeriod mengikuti tanggal gajian', () {

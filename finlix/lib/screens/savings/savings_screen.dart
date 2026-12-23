@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/art/sticker_art.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/amount_input.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/account_model.dart';
 import '../../models/savings_goal_model.dart';
@@ -49,7 +50,8 @@ class SavingsScreenState extends State<SavingsScreen> {
 
   /// Memuat data tabungan dari SQLite
   Future<void> loadData() async {
-    setState(() => _isLoading = true);
+    // Lingkaran pemuatan hanya di awal (`_isLoading` mulai true). Memuat ulang tidak boleh mengganti
+    // isi layar, supaya animasi shiba di `ShibaRefresh` tidak terputus.
     try {
       // Seed default pots jika tabel kosong
       // await DbHelper.instance.seedDefaultSavingsGoalsIfEmpty();
@@ -262,15 +264,17 @@ class SavingsScreenState extends State<SavingsScreen> {
           ),
           const SizedBox(height: 8),
 
-          // Main Amount
-          Row(
+          // Main Amount (mengecil bila angkanya panjang)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                AppFormatters.isIdr
-                    ? AppFormatters.formatCurrency(totalSaved)
-                    : _formatCompact(totalSaved),
+                AppFormatters.formatCurrency(totalSaved),
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
@@ -278,15 +282,6 @@ class SavingsScreenState extends State<SavingsScreen> {
                   letterSpacing: -0.5,
                 ),
               ),
-              if (!AppFormatters.isIdr)
-                Text(
-                  '.${(totalSaved % 1 * 100).toInt().toString().padLeft(2, '0')}',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textMuted,
-                  ),
-                ),
               const SizedBox(width: 10),
               if (totalTarget > 0)
                 Text(
@@ -298,6 +293,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                   ),
                 ),
             ],
+          ),
           ),
           const SizedBox(height: 12),
 
@@ -314,8 +310,12 @@ class SavingsScreenState extends State<SavingsScreen> {
           const SizedBox(height: 8),
 
           // Target Info Text
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 10,
+            runSpacing: 2,
             children: [
               Text(
                 '${AppStrings.t('pots.target')}: ${AppFormatters.formatCurrency(totalTarget)}',
@@ -336,6 +336,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                 ),
               ),
             ],
+            ),
           ),
         ],
       ),
@@ -789,6 +790,8 @@ class SavingsScreenState extends State<SavingsScreen> {
   void _showTopUpDialog(SavingsGoalModel goal) {
     var accountId = _accounts.isEmpty ? null : _accounts.first.id;
     final controller = TextEditingController();
+    String? error;
+    var saving = false;
     final quickAmounts = AppFormatters.isIdr
         ? [10000.0, 50000.0, 100000.0, 250000.0]
         : [10.0, 50.0, 100.0, 250.0];
@@ -810,7 +813,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-                child: Column(
+                child: SingleChildScrollView(
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -827,12 +831,16 @@ class SavingsScreenState extends State<SavingsScreen> {
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        Text(
-                          AppStrings.pick('Top-up: ${goal.title}', 'Top up: ${goal.title}'),
-                          style: TextStyle(
-                            fontSize: 17.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.onSurface,
+                        Flexible(
+                          child: Text(
+                            AppStrings.pick('Top-up: ${goal.title}', 'Top up: ${goal.title}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.onSurface,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -867,7 +875,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           onPressed: () {
                             setModalState(() {
-                              controller.text = amt.toStringAsFixed(0);
+                              controller.text = AmountInput.initial(amt);
+                              error = null;
                             });
                           },
                         );
@@ -878,9 +887,11 @@ class SavingsScreenState extends State<SavingsScreen> {
                     // Custom Input Field
                     TextField(
                       controller: controller,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: AmountInput.keyboard,
+                      inputFormatters: AmountInput.formatters,
                       autofocus: true,
                       decoration: InputDecoration(
+                        errorText: error,
                       prefixIcon: AppFormatters.isIdr
                           ? Center(
                               widthFactor: 1.0,
@@ -898,7 +909,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                               ),
                             )
                           : Icon(Icons.attach_money_rounded, color: AppColors.primary),
-                        hintText: '0.00',
+                        hintText: '0',
                         filled: true,
                         fillColor: AppColors.cardSurfaceAlt,
                         border: OutlineInputBorder(
@@ -956,22 +967,33 @@ class SavingsScreenState extends State<SavingsScreen> {
                           elevation: 0,
                         ),
                         onPressed: () async {
-                          final amount = double.tryParse(controller.text.trim()) ?? 0.0;
+                          final amount = AmountInput.parse(controller.text) ?? 0.0;
                           if (amount <= 0) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(AppStrings.pick('Masukkan nominal yang valid', 'Enter a valid amount'))),
-                            );
+                            // Ditulis di kolomnya: snackbar tertutup oleh lembar ini.
+                            setModalState(() => error = AppStrings.pick(
+                                'Masukkan nominal yang valid', 'Enter a valid amount'));
                             return;
                           }
+                          // Ketukan ganda tidak boleh mencatat dua kali.
+                          if (saving) return;
+                          saving = true;
 
                           final messenger = ScaffoldMessenger.of(context);
                           var justCompleted = false;
                           if (goal.id != null) {
-                            await DbHelper.instance.topUpSavingsGoalAndRecord(
-                              goal.id!,
-                              amount,
-                              accountId: accountId,
-                            );
+                            try {
+                              await DbHelper.instance.topUpSavingsGoalAndRecord(
+                                goal.id!,
+                                amount,
+                                accountId: accountId,
+                              );
+                            } catch (_) {
+                              saving = false;
+                              if (ctx.mounted) {
+                                setModalState(() => error = AppStrings.t('onb.save_failed'));
+                              }
+                              return;
+                            }
                             await loadData();
                             // Pot yang baru saja penuh: rayakan dengan konfeti.
                             justCompleted = !goal.isCompleted &&
@@ -1001,6 +1023,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             );
@@ -1066,24 +1089,13 @@ class SavingsScreenState extends State<SavingsScreen> {
   void _showCreateOrEditPotModal({SavingsGoalModel? existingGoal}) {
     final isEditing = existingGoal != null;
     final titleController = TextEditingController(text: existingGoal?.title ?? '');
-    final targetController = TextEditingController(
-      text: existingGoal != null
-          ? (AppFormatters.isIdr
-              ? existingGoal.targetAmount.round().toString()
-              : (existingGoal.targetAmount % 1 == 0
-                  ? existingGoal.targetAmount.toInt().toString()
-                  : existingGoal.targetAmount.toStringAsFixed(2)))
-          : '',
-    );
-    final initialController = TextEditingController(
-      text: existingGoal != null
-          ? (AppFormatters.isIdr
-              ? existingGoal.currentAmount.round().toString()
-              : (existingGoal.currentAmount % 1 == 0
-                  ? existingGoal.currentAmount.toInt().toString()
-                  : existingGoal.currentAmount.toStringAsFixed(2)))
-          : '',
-    );
+    final targetController =
+        TextEditingController(text: AmountInput.initial(existingGoal?.targetAmount));
+    final initialController =
+        TextEditingController(text: AmountInput.initial(existingGoal?.currentAmount));
+    String? titleError;
+    String? targetError;
+    var saving = false;
     DateTime? selectedDate = existingGoal?.targetDate;
     String selectedEmoji = existingGoal?.emoji ?? StickerArt.potEmojis.first;
 
@@ -1104,7 +1116,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-                child: Column(
+                child: SingleChildScrollView(
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1175,6 +1188,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                     TextField(
                       controller: titleController,
                       decoration: InputDecoration(
+                        errorText: titleError,
                         labelText: AppStrings.pick('Nama pot', 'Pot name'),
                         hintText: AppStrings.pick('mis. Liburan ke Bali, laptop baru', 'e.g. Bali trip, new laptop'),
                         filled: true,
@@ -1197,14 +1211,18 @@ class SavingsScreenState extends State<SavingsScreen> {
 
                     // Target Amount & Initial Amount Row
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: TextField(
                             controller: targetController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: AmountInput.keyboard,
+                            inputFormatters: AmountInput.formatters,
                             decoration: InputDecoration(
+                              errorText: targetError,
+                              errorMaxLines: 2,
                               labelText: AppFormatters.isIdr ? AppStrings.pick('Target (Rp)', 'Target (Rp)') : AppStrings.pick('Target (\$)', 'Target (\$)'),
-                              hintText: AppFormatters.isIdr ? '1000000' : '500.00',
+                              hintText: AppFormatters.isIdr ? '1.000.000' : '500.00',
                               filled: true,
                               fillColor: AppColors.cardSurfaceAlt,
                               border: OutlineInputBorder(
@@ -1226,7 +1244,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                         Expanded(
                           child: TextField(
                             controller: initialController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: AmountInput.keyboard,
+                            inputFormatters: AmountInput.formatters,
                             decoration: InputDecoration(
                               labelText: isEditing
                                   ? (AppFormatters.isIdr ? AppStrings.pick('Terkumpul (Rp)', 'Saved so far (Rp)') : AppStrings.pick('Terkumpul (\$)', 'Saved so far (\$)'))
@@ -1326,22 +1345,20 @@ class SavingsScreenState extends State<SavingsScreen> {
                         ),
                         onPressed: () async {
                           final title = titleController.text.trim();
-                          final target = double.tryParse(targetController.text.trim()) ?? 0.0;
-                          final initial = double.tryParse(initialController.text.trim()) ?? 0.0;
+                          final target = AmountInput.parse(targetController.text) ?? 0.0;
+                          final initial = AmountInput.parse(initialController.text) ?? 0.0;
 
-                          if (title.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(AppStrings.pick('Isi nama potnya dulu', 'Enter a name'))),
-                            );
-                            return;
-                          }
-
-                          if (target <= 0) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(AppStrings.pick('Target harus lebih besar dari 0', 'The target must be more than 0'))),
-                            );
-                            return;
-                          }
+                          // Ditulis di kolomnya: snackbar tertutup oleh lembar ini.
+                          setModalState(() {
+                            titleError = title.isEmpty
+                                ? AppStrings.pick('Isi nama potnya dulu', 'Enter a name')
+                                : null;
+                            targetError = target <= 0
+                                ? AppStrings.pick('Target harus lebih besar dari 0', 'The target must be more than 0')
+                                : null;
+                          });
+                          if (titleError != null || targetError != null || saving) return;
+                          saving = true;
 
                           final messenger = ScaffoldMessenger.of(context);
 
@@ -1404,6 +1421,7 @@ class SavingsScreenState extends State<SavingsScreen> {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             );

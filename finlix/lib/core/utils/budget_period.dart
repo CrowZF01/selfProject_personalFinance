@@ -38,6 +38,21 @@ class BudgetPeriod {
         : forMonth(now.year, now.month, salaryDay);
   }
 
+  /// Penanda bulan (tanggal 1) untuk periode yang sedang berjalan pada [now].
+  static DateTime anchor(DateTime now, int salaryDay) {
+    final p = current(now, salaryDay);
+    return DateTime(p.start.year, p.start.month, 1);
+  }
+
+  /// Bulan yang ditampilkan setelah data dimuat ulang. Ikut pindah ke periode baru saat periode
+  /// berganti ([previous] ke [current]), kecuali pengguna sedang melihat periode lain.
+  static DateTime follow({
+    required DateTime shown,
+    required DateTime? previous,
+    required DateTime current,
+  }) =>
+      previous == null || shown == previous ? current : shown;
+
   bool contains(DateTime date) => !date.isBefore(start) && date.isBefore(end);
 
   /// Hari terakhir periode (inklusif).

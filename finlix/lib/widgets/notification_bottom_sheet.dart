@@ -372,6 +372,7 @@ class _NotificationBottomSheetContentState
         onTap: () async {
           if (isUnread) {
             await NotificationService.instance.markAsRead(item.id);
+            if (!mounted) return;
             setState(() {
               _notifications = _notifications.map((n) {
                 if (n.id == item.id) return n.copyWith(isRead: true);

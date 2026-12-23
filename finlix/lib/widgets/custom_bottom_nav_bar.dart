@@ -200,6 +200,7 @@ class _AddButtonState extends State<_AddButton>
     duration: const Duration(milliseconds: 650),
   );
   bool _pressed = false;
+  bool _opening = false;
   double _turns = 0;
 
   @override
@@ -209,11 +210,15 @@ class _AddButtonState extends State<_AddButton>
   }
 
   void _handleTap() {
+    // Ketukan ganda tidak boleh membuka dua halaman Catat.
+    if (_opening) return;
+    _opening = true;
     Haptics.tap();
     setState(() => _turns += 0.25);
     _halo.forward(from: 0);
     // Beri waktu plus berputar sebentar sebelum halaman Catat naik.
     Future.delayed(const Duration(milliseconds: 160), () {
+      _opening = false;
       if (mounted) widget.onTap();
     });
   }

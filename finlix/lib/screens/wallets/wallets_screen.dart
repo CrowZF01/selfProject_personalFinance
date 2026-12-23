@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../core/art/sticker_art.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/amount_input.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/account_model.dart';
 import '../../core/l10n/app_strings.dart';
@@ -55,6 +55,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
   }
 
   void _snack(String msg, {bool error = false}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
@@ -62,19 +63,6 @@ class _WalletsScreenState extends State<WalletsScreen> {
       ),
     );
   }
-
-  /// Teks angka -> double. IDR hanya angka bulat, USD boleh 2 desimal.
-  double? _parseAmount(String text) {
-    final v = double.tryParse(text.trim());
-    if (v == null || v.isNaN || v.isInfinite || v < 0) return null;
-    return v;
-  }
-
-  List<TextInputFormatter> get _amountFormatters => [
-        AppFormatters.isIdr
-            ? FilteringTextInputFormatter.digitsOnly
-            : FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-      ];
 
   InputDecoration _fieldDecoration(String label, {String? hint}) {
     return InputDecoration(
@@ -100,14 +88,11 @@ class _WalletsScreenState extends State<WalletsScreen> {
   Future<void> _showAccountDialog({AccountModel? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final balCtrl = TextEditingController(
-      text: existing == null
-          ? ''
-          : (AppFormatters.isIdr
-              ? existing.openingBalance.round().toString()
-              : existing.openingBalance.toStringAsFixed(2)),
+      text: AmountInput.initial(existing?.openingBalance),
     );
     String emoji = existing?.emoji ?? StickerArt.walletEmojis.first;
     String? error;
+    var saving = false;
 
     await showDialog<void>(
       context: context,
@@ -145,8 +130,8 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 const SizedBox(height: 4),
                 TextField(
                   controller: balCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: _amountFormatters,
+                  keyboardType: AmountInput.keyboard,
+                  inputFormatters: AmountInput.formatters,
                   decoration: _fieldDecoration(
                     AppStrings.pick('Saldo awal', 'Starting balance'),
                     hint: AppStrings.pick('Saldo dompet sebelum dicatat di aplikasi', 'Balance before you started tracking'),
@@ -185,7 +170,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
               ),
               onPressed: () async {
                 final name = nameCtrl.text.trim();
-                final opening = balCtrl.text.trim().isEmpty ? 0.0 : _parseAmount(balCtrl.text);
+                final opening = balCtrl.text.trim().isEmpty ? 0.0 : AmountInput.parse(balCtrl.text);
                 if (name.isEmpty) {
                   setLocal(() => error = AppStrings.pick('Nama dompet wajib diisi.', 'Enter a wallet name.'));
                   return;
@@ -201,6 +186,9 @@ class _WalletsScreenState extends State<WalletsScreen> {
                   setLocal(() => error = AppStrings.pick('Nama dompet sudah dipakai.', 'That name is already used.'));
                   return;
                 }
+                // Ketukan ganda tidak boleh menyimpan dua kali.
+                if (saving) return;
+                saving = true;
                 if (existing == null) {
                   await DbHelper.instance.insertAccount(
                     AccountModel(name: name, emoji: emoji, openingBalance: opening),
@@ -232,6 +220,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
     final amountCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
     String? error;
+    var saving = false;
 
     Widget picker(String label, int value, void Function(int) onChanged) {
       return Row(
@@ -281,12 +270,12 @@ class _WalletsScreenState extends State<WalletsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 picker(AppStrings.pick('Dari', 'From'), from, (v) => setLocal(() => from = v)),
-                picker('Ke', to, (v) => setLocal(() => to = v)),
+                picker(AppStrings.pick('Ke', 'To'), to, (v) => setLocal(() => to = v)),
                 const SizedBox(height: 10),
                 TextField(
                   controller: amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: _amountFormatters,
+                  keyboardType: AmountInput.keyboard,
+                  inputFormatters: AmountInput.formatters,
                   decoration: _fieldDecoration(AppStrings.pick('Nominal', 'Amount')),
                 ),
                 const SizedBox(height: 10),
@@ -317,7 +306,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () async {
-                final amount = _parseAmount(amountCtrl.text);
+                final amount = AmountInput.parse(amountCtrl.text);
                 if (from == to) {
                   setLocal(() => error = AppStrings.pick('Dompet asal dan tujuan harus berbeda.', 'Choose two different wallets.'));
                   return;
@@ -326,6 +315,9 @@ class _WalletsScreenState extends State<WalletsScreen> {
                   setLocal(() => error = AppStrings.pick('Masukkan nominal yang valid.', 'Enter a valid amount.'));
                   return;
                 }
+                // Ketukan ganda tidak boleh mencatat dua kali.
+                if (saving) return;
+                saving = true;
                 final note = noteCtrl.text.trim();
                 await DbHelper.instance.insertTransfer(TransferModel(
                   fromAccountId: from,

@@ -86,16 +86,16 @@ class DashboardScreenState extends State<DashboardScreen> {
   bool? _searchAllPeriod;
   int _salaryDay = 25;
   bool _periodInitialized = false;
+
+  /// Penanda periode berjalan saat data terakhir dimuat.
+  DateTime? _lastAnchor;
   bool get _isSearchAllPeriod => _searchAllPeriod ?? false;
 
   DateTime get selectedDate => _selectedDate ?? DateTime.now();
   bool get isDaySpecific => _isDaySpecific ?? false;
 
   /// Penanda bulan untuk periode anggaran yang sedang berjalan.
-  DateTime _currentAnchor() {
-    final p = BudgetPeriod.current(DateTime.now(), _salaryDay);
-    return DateTime(p.start.year, p.start.month, 1);
-  }
+  DateTime _currentAnchor() => BudgetPeriod.anchor(DateTime.now(), _salaryDay);
 
   @override
   void initState() {
@@ -142,7 +142,14 @@ class DashboardScreenState extends State<DashboardScreen> {
             _periodInitialized = true;
             _selectedDate = _currentAnchor();
             _isDaySpecific = false;
+          } else if (!isDaySpecific) {
+            _selectedDate = BudgetPeriod.follow(
+              shown: selectedDate,
+              previous: _lastAnchor,
+              current: _currentAnchor(),
+            );
           }
+          _lastAnchor = _currentAnchor();
           _hasLoaded = true;
           _isLoading = false;
         });
@@ -1772,13 +1779,20 @@ class DashboardScreenState extends State<DashboardScreen> {
                   color: AppColors.onSurfaceVariant,
                 ),
               ),
-              Row(
+              const SizedBox(width: 8),
+              // Hari dengan pemasukan dan pengeluaran besar: mengecil supaya tetap satu baris.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   RichText(
                     text: TextSpan(
                       children: [
                         TextSpan(
-                          text: '${AppStrings.t('common.expense')}: ',
+                          text: '${AppStrings.t('common.out')}: ',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: AppColors.textMuted,
@@ -1801,7 +1815,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                       text: TextSpan(
                         children: [
                           TextSpan(
-                            text: '${AppStrings.t('common.income')}: ',
+                            text: '${AppStrings.t('common.in')}: ',
                             style: TextStyle(
                               fontSize: 11.5,
                               color: AppColors.textMuted,
@@ -1820,6 +1834,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ],
                 ],
+              ),
+                ),
               ),
             ],
           ),
@@ -1873,17 +1889,13 @@ class DashboardScreenState extends State<DashboardScreen> {
         ),
         child: Icon(Icons.delete_outline_rounded, color: AppColors.expense),
       ),
-      onDismissed: (_) async {
+      onDismissed: (_) {
         // Keluarkan item dari list secara sinkron agar widget Dismissible
         // tidak tertinggal di tree sebelum proses hapus database selesai.
         setState(() {
           _transactions = _transactions.where((t) => !identical(t, tx)).toList();
         });
-        if (tx.id != null) {
-          await DbHelper.instance.deleteTransaction(tx.id!);
-          if (mounted) loadData();
-          NotificationService.instance.refreshUnreadCount();
-        }
+        _deleteTransaction(tx);
       },
       child: Material(
         color: Colors.transparent,
@@ -2188,7 +2200,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     ),
                     onPressed: () {
                       Navigator.pop(bottomSheetContext);
-                      _confirmDeleteTransaction(tx);
+                      _deleteTransaction(tx);
                     },
                     icon: const Icon(Icons.delete_outline_rounded, size: 20),
                     tooltip: AppStrings.t('home.delete_tooltip'),
@@ -2202,8 +2214,9 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  /// Hapus langsung (tanpa dialog konfirmasi) dengan tombol Urungkan di snackbar.
-  Future<void> _confirmDeleteTransaction(TransactionModel tx) async {
+  /// Hapus langsung (tanpa dialog konfirmasi) dengan tombol Urungkan di snackbar. Dipakai tombol
+  /// hapus dan geser ke kiri.
+  Future<void> _deleteTransaction(TransactionModel tx) async {
     if (tx.id == null) return;
     Haptics.light();
     await DbHelper.instance.deleteTransaction(tx.id!);

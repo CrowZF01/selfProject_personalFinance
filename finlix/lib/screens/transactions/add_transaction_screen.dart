@@ -131,7 +131,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ),
         );
       }
-      final top = counts.entries.where((e) => e.value >= 2).toList()
+      // Kategori yang sudah dihapus tidak ditawarkan lagi.
+      final selectable = {
+        for (final expense in [true, false])
+          for (final c in DefaultCategories.forType(expense: expense)) c.id,
+      };
+      final top = counts.entries
+          .where((e) => e.value >= 2 && selectable.contains(byKey[e.key]!.categoryId))
+          .toList()
         ..sort((a, b) => b.value.compareTo(a.value));
 
       if (!mounted) return;
@@ -143,10 +150,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           _accountId = lastAccount; // _loadAccounts akan memvalidasi
         }
         final idx = _categories.indexWhere((c) => c['id'] == lastCatExpense);
-        if (_isExpense && idx != -1) {
-          _selectedCategoryIndex = idx;
-          _note = _categories[idx]['label'] as String;
-        }
+        if (_isExpense && idx != -1) _selectCategory(idx);
         _applySuggestedAmount();
       });
     } catch (_) {}
@@ -167,13 +171,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
+  /// Catatan masih bawaan (nama kategori), belum diketik sendiri.
+  bool get _noteIsDefault =>
+      _note.trim().isEmpty || _note == _categories[_selectedCategoryIndex]['label'];
+
+  /// Memilih kategori (dan jenisnya) tanpa menghapus catatan yang sudah diketik sendiri.
+  void _selectCategory(int index, {bool? expense}) {
+    final replaceNote = _noteIsDefault;
+    if (expense != null) _isExpense = expense;
+    _selectedCategoryIndex = index;
+    if (replaceNote) _note = _categories[index]['label'] as String;
+  }
+
   void _applyTemplate(_QuickTemplate t) {
     Haptics.light();
     setState(() {
-      _isExpense = t.expense;
-      final idx = _categories.indexWhere((c) => c['id'] == t.categoryId);
-      _selectedCategoryIndex = idx == -1 ? 0 : idx;
-      _note = _categories[_selectedCategoryIndex]['label'] as String;
+      final idx = DefaultCategories.forType(expense: t.expense)
+          .indexWhere((c) => c.id == t.categoryId);
+      _selectCategory(idx == -1 ? 0 : idx, expense: t.expense);
       _amount = _formatAmountInput(t.amount);
       _amountIsSuggestion = true;
     });
@@ -205,8 +220,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         .toList();
   }
 
+  /// Batas angka di depan koma, sama dengan kolom nominal lain ([RupiahInputFormatter]).
+  static const int _maxDigits = 13;
+
   void _onKeyPress(String val) {
     Haptics.tap();
+    final before = _amountIsSuggestion ? '0' : _amount;
     if (_amountIsSuggestion) {
       // Ketikan pertama menggantikan nominal saran.
       _amountIsSuggestion = false;
@@ -265,6 +284,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           _amount = '$_amount$val';
         }
       }
+      if (_amount.split('.').first.length > _maxDigits) _amount = before;
     });
   }
 
@@ -383,10 +403,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final created = await showCategoryEditor(context, isExpense: _isExpense);
     if (created == null || !mounted) return;
     setState(() {
-      _isExpense = created.isExpense;
-      final idx = _categories.indexWhere((c) => c['id'] == created.id);
-      if (idx != -1) _selectedCategoryIndex = idx;
-      _note = created.name;
+      final idx = DefaultCategories.forType(
+        expense: created.isExpense,
+        include: widget.initialTransaction?.categoryId,
+      ).indexWhere((c) => c.id == created.id);
+      if (idx != -1) _selectCategory(idx, expense: created.isExpense);
     });
   }
 
@@ -471,14 +492,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       final catId = selectedCat['id'] as String? ?? 'cat_unknown';
 
       if (widget.initialTransaction != null) {
+        final old = widget.initialTransaction!;
+        // Catatan yang tidak disentuh dibiarkan, supaya judul seperti "Top-up: Laptop" tidak hilang.
+        final untouched = _note == ((old.note ?? '').isNotEmpty ? old.note! : old.title);
         final tx = TransactionModel(
-          id: widget.initialTransaction!.id,
-          title: _note.isNotEmpty ? _note : (selectedCat['label'] as String? ?? ''),
+          id: old.id,
+          title: untouched
+              ? old.title
+              : (_note.isNotEmpty ? _note : (selectedCat['label'] as String? ?? '')),
           amount: parsedAmount,
           type: _isExpense ? TransactionType.expense : TransactionType.income,
           categoryId: catId,
           date: selectedDate,
-          note: _note,
+          note: untouched ? old.note : _note,
           accountId: _accountId,
         );
 
@@ -688,9 +714,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             if (_isExpense == expense) return;
             Haptics.tap();
             setState(() {
-              _isExpense = expense;
-              _selectedCategoryIndex = 0;
-              _note = _categories[0]['label'] as String;
+              _selectCategory(0, expense: expense);
               _applySuggestedAmount();
             });
           },
@@ -1010,8 +1034,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               onTap: () {
                 Haptics.tap();
                 setState(() {
-                  _selectedCategoryIndex = index;
-                  _note = cat['label'] as String;
+                  _selectCategory(index);
                   _applySuggestedAmount();
                 });
               },

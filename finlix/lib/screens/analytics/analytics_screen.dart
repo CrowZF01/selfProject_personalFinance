@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../../core/data/default_categories.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/amount_input.dart';
 import '../../core/utils/budget_period.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/transaction_model.dart';
@@ -82,11 +83,11 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
   int _salaryDay = 25;
   bool _periodInitialized = false;
 
+  /// Penanda periode berjalan saat data terakhir dimuat.
+  DateTime? _lastAnchor;
+
   /// Penanda bulan untuk periode anggaran yang sedang berjalan.
-  DateTime _currentAnchor() {
-    final p = BudgetPeriod.current(DateTime.now(), _salaryDay);
-    return DateTime(p.start.year, p.start.month, 1);
-  }
+  DateTime _currentAnchor() => BudgetPeriod.anchor(DateTime.now(), _salaryDay);
 
   BudgetPeriod get _period =>
       BudgetPeriod.forMonth(selectedMonth.year, selectedMonth.month, _salaryDay);
@@ -104,7 +105,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
 
   /// Memuat semua transaksi dan batas budget dari SQLite
   Future<void> loadData() async {
-    setState(() => _isLoading = true);
+    // Lingkaran pemuatan hanya di awal (`_isLoading` mulai true). Memuat ulang tidak boleh mengganti
+    // isi layar, supaya animasi shiba di `ShibaRefresh` tidak terputus.
     try {
       final data = await DbHelper.instance.getAllTransactions();
       final budget = await DbHelper.instance.getMonthlyBudget();
@@ -118,7 +120,14 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
             _salaryDay = salary;
             _periodInitialized = true;
             _selectedMonth = _currentAnchor();
+          } else {
+            _selectedMonth = BudgetPeriod.follow(
+              shown: selectedMonth,
+              previous: _lastAnchor,
+              current: _currentAnchor(),
+            );
           }
+          _lastAnchor = _currentAnchor();
           _isLoading = false;
         });
       }
@@ -130,7 +139,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   void _showEditBudgetModal() {
-    final controller = TextEditingController(text: monthlyBudget.toStringAsFixed(0));
+    final controller = TextEditingController(text: AmountInput.initial(monthlyBudget));
+    String? error;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -206,7 +216,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                             ? [500000.0, 1000000.0, 2000000.0, 5000000.0, 10000000.0]
                             : [500.0, 1000.0, 1500.0, 2000.0, 3000.0])
                         .map((amt) {
-                      final isSelected = double.tryParse(controller.text) == amt;
+                      final isSelected = AmountInput.parse(controller.text) == amt;
                       return ChoiceChip(
                         label: Text(AppFormatters.formatCompact(amt)),
                         selected: isSelected,
@@ -226,7 +236,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                         onSelected: (selected) {
                           if (selected) {
                             setModalState(() {
-                              controller.text = amt.toStringAsFixed(0);
+                              controller.text = AmountInput.initial(amt);
+                              error = null;
                             });
                           }
                         },
@@ -236,8 +247,10 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                   const SizedBox(height: 14),
                   TextField(
                     controller: controller,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: AmountInput.keyboard,
+                    inputFormatters: AmountInput.formatters,
                       decoration: InputDecoration(
+                      errorText: error,
                       prefixIcon: AppFormatters.isIdr
                           ? Center(
                               widthFactor: 1.0,
@@ -280,8 +293,10 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                         ),
                       ),
                       onPressed: () async {
-                        final parsed = double.tryParse(controller.text);
-                        if (parsed != null && parsed > 0) {
+                        final parsed = AmountInput.parse(controller.text);
+                        if (parsed == null || parsed <= 0) {
+                          setModalState(() => error = AppStrings.t('add.invalid_amount'));
+                        } else {
                           final messenger = ScaffoldMessenger.of(context);
                           await DbHelper.instance.setMonthlyBudget(parsed);
                           await loadData();
@@ -603,15 +618,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                AppStrings.t('analytics.spending_breakdown'),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: AppColors.onSurfaceVariant,
-                ),
-              ),
+              Expanded(child: _capsLabel(AppStrings.t('analytics.spending_breakdown'))),
+              const SizedBox(width: 8),
               // Segmented Toggle Pill (Donut / Bar)
               Container(
                 padding: const EdgeInsets.all(3),
@@ -655,6 +663,21 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
     );
   }
+
+  /// Label kecil huruf besar yang mengecil bila tempatnya sempit.
+  Widget _capsLabel(String text) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+      );
 
   Widget _buildChartToggleTab({
     required int index,
@@ -782,8 +805,10 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
               ),
 
-              // Konten Tengah Lubang Donut (Nama Kategori & Nominal)
-              Column(
+              // Konten Tengah Lubang Donut (Nama Kategori & Nominal), tidak boleh menimpa cincinnya.
+              SizedBox(
+                width: 92,
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -797,13 +822,16 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    AppFormatters.formatCurrency(activeSpent),
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.onSurface,
-                      letterSpacing: -0.3,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      AppFormatters.formatCurrency(activeSpent),
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                        letterSpacing: -0.3,
+                      ),
                     ),
                   ),
                   if (activeCat != null)
@@ -816,6 +844,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                       ),
                     ),
                 ],
+              ),
               ),
             ],
           ),
@@ -1031,9 +1060,14 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Bottom Stats Summary Row
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // Ringkasan bawah: turun ke baris kedua bila tidak muat.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1042,17 +1076,20 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.trending_up_rounded, size: 14, color: AppColors.primary),
                   const SizedBox(width: 4),
-                  Text(
-                    maxVal > 0
-                        ? '${AppStrings.t('analytics.peak')}: ${AppStrings.t('analytics.week')} ${peakWeekIndex + 1} (${AppFormatters.formatCurrency(maxVal)})'
-                        : AppStrings.pick('Belum ada pengeluaran', 'No spending yet'),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                  Flexible(
+                    child: Text(
+                      maxVal > 0
+                          ? '${AppStrings.t('analytics.peak')}: ${AppStrings.t('analytics.week')} ${peakWeekIndex + 1} (${AppFormatters.formatCurrency(maxVal)})'
+                          : AppStrings.pick('Belum ada pengeluaran', 'No spending yet'),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                 ],
@@ -1067,6 +1104,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
               ),
             ),
           ],
+          ),
         ),
       ],
     );
@@ -1427,15 +1465,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                AppStrings.t('analytics.total_month'),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: AppColors.onSurfaceVariant,
-                ),
-              ),
+              Expanded(child: _capsLabel(AppStrings.t('analytics.total_month'))),
+              const SizedBox(width: 8),
               Row(
                 children: [
                   Container(
@@ -1491,8 +1522,12 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
           const SizedBox(height: 6),
 
-          // Main Amount Display
-          Row(
+          // Main Amount Display (mengecil bila angkanya panjang)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
@@ -1515,6 +1550,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
               ),
             ],
+          ),
           ),
           const SizedBox(height: 12),
 
@@ -1668,10 +1704,13 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
               ),
 
-              // Spent / Total
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+              // Spent / Total: totalnya turun ke baris kedua bila angkanya panjang.
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
+                child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.end,
                 children: [
                   Text(
                     spent,
@@ -1689,6 +1728,7 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                     ),
                   ),
                 ],
+              ),
               ),
             ],
           ),

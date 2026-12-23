@@ -15,6 +15,7 @@ import '../utils/formatters.dart';
 import '../../models/transaction_model.dart';
 import 'notification_service.dart';
 import 'shiba_prefs.dart';
+import 'ui_prefs.dart';
 
 /// Kesalahan backup/restore dengan pesan yang siap ditampilkan ke pengguna.
 class BackupException implements Exception {
@@ -191,6 +192,17 @@ class BackupService {
     await _reloadAppState();
   }
 
+  /// Menghapus salinan pengaman; dipakai saat pengguna menghapus semua data.
+  Future<void> deleteSafetyCopy() async {
+    if (kIsWeb) return;
+    try {
+      final file = File(await _safetyPath());
+      if (await file.exists()) await file.delete();
+    } catch (e) {
+      debugPrint('BackupService.deleteSafetyCopy: $e');
+    }
+  }
+
   Future<String> _safetyPath() async {
     final dir = await getDatabasesPath();
     return join(dir, _safetyFileName);
@@ -209,6 +221,7 @@ class BackupService {
     await AppStrings.init();
     DefaultCategories.setCustom(await DbHelper.instance.getCustomCategories());
     await ShibaPrefs.load();
+    await UiPrefs.load();
     await NotificationService.instance.refreshUnreadCount();
   }
 

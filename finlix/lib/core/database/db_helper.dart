@@ -680,9 +680,16 @@ class DbHelper {
   }
 
   /// Mengalikan seluruh nominal (transaksi, pot tabungan, anggaran bulanan)
-  /// dengan [factor] lalu membulatkan ke [decimals] angka desimal.
-  Future<void> convertAllAmounts(double factor, int decimals) async {
+  /// dengan [factor] lalu membulatkan ke [decimals] angka desimal. [currency] ikut disimpan dalam
+  /// transaksi yang sama, jadi nominal dan mata uangnya tidak mungkin berbeda.
+  Future<void> convertAllAmounts(
+    double factor,
+    int decimals, {
+    required String currency,
+  }) async {
     final db = await instance.database;
+    // Termasuk budget bawaan yang belum pernah disimpan.
+    final budget = await getMonthlyBudget();
     await db.transaction((txn) async {
       await txn.rawUpdate(
         'UPDATE transactions SET amount = ROUND(amount * ?, ?)',
@@ -709,17 +716,16 @@ class DbHelper {
         'UPDATE recurring SET amount = ROUND(amount * ?, ?)',
         [factor, decimals],
       );
-      final rows = await txn.query('settings', where: 'key = ?', whereArgs: ['monthly_budget']);
-      if (rows.isNotEmpty) {
-        final old = double.tryParse(rows.first['value'] as String);
-        if (old != null) {
-          final converted = double.parse((old * factor).toStringAsFixed(decimals));
-          await txn.insert(
-            'settings',
-            {'key': 'monthly_budget', 'value': converted.toString()},
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
+      final converted = double.parse((budget * factor).toStringAsFixed(decimals));
+      for (final (key, value) in [
+        ('monthly_budget', converted.toString()),
+        ('currency', currency),
+      ]) {
+        await txn.insert(
+          'settings',
+          {'key': key, 'value': value},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
@@ -843,18 +849,14 @@ class DbHelper {
 
   Future<void> resetAllData() async {
     final db = await instance.database;
-    await db.delete('transactions');
-    await db.delete('transfers');
-    await db.delete('accounts');
-    await db.insert('accounts', _defaultAccountMap());
-    await db.delete('savings_goals');
-    await db.delete('categories');
-    await db.delete('category_budgets');
-    await db.delete('recurring');
-    await db.delete('receipts');
-    await db.delete('settings');
-    _settingsTableVerified = false;
     await _ensureSettingsTable(db);
+    // Satu transaksi: terhapus semuanya, atau tidak sama sekali.
+    await db.transaction((txn) async {
+      for (final table in _backupColumns.keys) {
+        await txn.delete(table);
+      }
+      await txn.insert('accounts', _defaultAccountMap());
+    });
   }
 
   Future<void> close() async {

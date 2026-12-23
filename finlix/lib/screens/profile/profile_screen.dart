@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../core/services/backup_service.dart';
 import '../../core/database/db_helper.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/amount_input.dart';
 import '../../core/utils/budget_period.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/transaction_model.dart';
@@ -20,6 +22,7 @@ import '../../widgets/reactive_shiba.dart';
 import '../../widgets/shiba_refresh.dart';
 import '../../widgets/sticker_icon.dart';
 import '../../core/services/shiba_prefs.dart';
+import '../../core/services/ui_prefs.dart';
 import 'shiba_profile_screen.dart';
 import '../../core/data/default_categories.dart';
 import '../../core/services/app_lock.dart';
@@ -84,7 +87,8 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   /// Memuat profil, preferensi, dan statistik dari database SQLite
   Future<void> loadData() async {
-    setState(() => _isLoading = true);
+    // Lingkaran pemuatan hanya di awal (`_isLoading` mulai true). Memuat ulang tidak boleh mengganti
+    // isi layar, supaya animasi shiba di `ShibaRefresh` tidak terputus.
     try {
       final profile = await DbHelper.instance.getUserProfile();
       final budget = await DbHelper.instance.getMonthlyBudget();
@@ -362,25 +366,20 @@ class ProfileScreenState extends State<ProfileScreen> {
               final newHandle = handleCtrl.text.trim();
               final newEmail = emailCtrl.text.trim();
 
-              if (newName.isNotEmpty) {
-                final messenger = ScaffoldMessenger.of(context);
-                await DbHelper.instance.setSetting('user_name', newName);
-                if (newHandle.isNotEmpty) {
-                  await DbHelper.instance.setSetting('user_handle', newHandle);
-                }
-                if (newEmail.isNotEmpty) {
-                  await DbHelper.instance.setSetting('user_email', newEmail);
-                }
-                await loadData();
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (mounted) {
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(AppStrings.pick('Profil berhasil diperbarui!', 'Profile updated')),
-                      backgroundColor: AppColors.primary,
-                    ),
-                  );
-                }
+              final messenger = ScaffoldMessenger.of(context);
+              await DbHelper.instance.setSetting('user_name', newName);
+              // Boleh dikosongkan lagi.
+              await DbHelper.instance.setSetting('user_handle', newHandle);
+              await DbHelper.instance.setSetting('user_email', newEmail);
+              await loadData();
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(AppStrings.pick('Profil berhasil diperbarui!', 'Profile updated')),
+                    backgroundColor: AppColors.primary,
+                  ),
+                );
               }
             },
             child: Text(AppStrings.pick('Simpan', 'Save'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -392,7 +391,8 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   // --- Modal Atur Batas Anggaran Bulanan ---
   void _showMonthlyBudgetBottomSheet() {
-    final controller = TextEditingController(text: _monthlyBudget.toStringAsFixed(0));
+    final controller = TextEditingController(text: AmountInput.initial(_monthlyBudget));
+    String? error;
 
     showModalBottomSheet(
       context: context,
@@ -469,7 +469,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                             ? [500000.0, 1000000.0, 2000000.0, 5000000.0, 10000000.0]
                             : [500.0, 1000.0, 1500.0, 2000.0, 3000.0, 5000.0])
                         .map((amt) {
-                      final isSelected = double.tryParse(controller.text) == amt;
+                      final isSelected = AmountInput.parse(controller.text) == amt;
                       return ChoiceChip(
                         label: Text(AppFormatters.formatCompact(amt)),
                         selected: isSelected,
@@ -489,7 +489,8 @@ class ProfileScreenState extends State<ProfileScreen> {
                         onSelected: (selected) {
                           if (selected) {
                             setModalState(() {
-                              controller.text = amt.toStringAsFixed(0);
+                              controller.text = AmountInput.initial(amt);
+                              error = null;
                             });
                           }
                         },
@@ -499,8 +500,10 @@ class ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 14),
                   TextField(
                     controller: controller,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: AmountInput.keyboard,
+                    inputFormatters: AmountInput.formatters,
                       decoration: InputDecoration(
+                      errorText: error,
                         prefixIcon: AppFormatters.isIdr
                             ? Center(
                                 widthFactor: 1.0,
@@ -541,8 +544,10 @@ class ProfileScreenState extends State<ProfileScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
                       onPressed: () async {
-                        final parsed = double.tryParse(controller.text);
-                        if (parsed != null && parsed > 0) {
+                        final parsed = AmountInput.parse(controller.text);
+                        if (parsed == null || parsed <= 0) {
+                          setModalState(() => error = AppStrings.t('add.invalid_amount'));
+                        } else {
                           final messenger = ScaffoldMessenger.of(context);
                           await DbHelper.instance.setMonthlyBudget(parsed);
                           await loadData();
@@ -892,7 +897,8 @@ class ProfileScreenState extends State<ProfileScreen> {
           AppStrings.pick('Konversi Mata Uang', 'Convert currency'),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
-        content: Column(
+        content: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -918,6 +924,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ],
+          ),
         ),
         actions: [
           TextButton(
@@ -948,10 +955,9 @@ class ProfileScreenState extends State<ProfileScreen> {
     }
 
     final factor = toUsd ? 1 / rate : rate;
-    await DbHelper.instance.convertAllAmounts(factor, toUsd ? 2 : 0);
+    await DbHelper.instance.convertAllAmounts(factor, toUsd ? 2 : 0, currency: selectedCode);
     await DbHelper.instance.setUsdIdrRate(rate);
     AppFormatters.setCurrency(selectedCode);
-    await DbHelper.instance.setSetting('currency', selectedCode);
     await loadData();
     if (mounted) {
       messenger.showSnackBar(
@@ -1270,6 +1276,16 @@ class ProfileScreenState extends State<ProfileScreen> {
     final exportedText = backup.exportedAt == null
         ? AppStrings.pick('tidak diketahui', 'unknown')
         : DateFormat('d MMM yyyy, HH:mm').format(backup.exportedAt!);
+    // Salinan pengaman hanya ada di HP, tidak di versi web.
+    final warning = kIsWeb
+        ? AppStrings.pick(
+            'SEMUA data saat ini akan diganti dan tidak bisa dikembalikan. Simpan backup dulu bila masih perlu.',
+            'ALL current data will be replaced and cannot be brought back. Save a backup first if you still need it.',
+          )
+        : AppStrings.pick(
+            'SEMUA data saat ini akan diganti. Data lama disimpan sementara, jadi pemulihan masih bisa dibatalkan lewat menu Backup.',
+            'ALL current data will be replaced. The old data is kept for now, so you can still undo this from the Backup menu.',
+          );
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1282,10 +1298,8 @@ class ProfileScreenState extends State<ProfileScreen> {
         ),
         content: Text(
           AppStrings.pick(
-            'Backup tanggal $exportedText berisi ${backup.transactionCount} transaksi dan ${backup.goalCount} pot tabungan.\n\n'
-                'SEMUA data saat ini akan diganti. Data lama disimpan sementara, jadi pemulihan masih bisa dibatalkan lewat menu Backup.',
-            'The backup from $exportedText has ${backup.transactionCount} transactions and ${backup.goalCount} savings pots.\n\n'
-                'ALL current data will be replaced. The old data is kept for now, so you can still undo this from the Backup menu.',
+            'Backup tanggal $exportedText berisi ${backup.transactionCount} transaksi dan ${backup.goalCount} pot tabungan.\n\n$warning',
+            'The backup from $exportedText has ${backup.transactionCount} transactions and ${backup.goalCount} savings pots.\n\n$warning',
           ),
           style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.35),
         ),
@@ -1498,13 +1512,18 @@ class ProfileScreenState extends State<ProfileScreen> {
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(ctx);
+              // Pengingat yang sudah terjadwal dan salinan data lama ikut dihapus.
+              await ReminderService.disable();
               await DbHelper.instance.resetAllData();
+              await BackupService.instance.deleteSafetyCopy();
+              await UiPrefs.load();
               await AppLock.instance.disable();
               await AppStrings.setLanguage(AppStrings.language);
               DefaultCategories.setCustom(const []);
               await ShibaPrefs.load();
               AppFormatters.setCurrency('IDR (Rp)');
               await AppTheme.setTheme('warm_peach');
+              if (!mounted) return;
               setState(() => _selectedTheme = 'warm_peach');
               await loadData();
               if (mounted) {
@@ -1718,6 +1737,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           onChanged: (val) async {
                             setState(() => _isBudgetAlertEnabled = val);
                             await DbHelper.instance.setSetting('budget_alert_enabled', val.toString());
+                            NotificationService.instance.refreshUnreadCount();
                           },
                         ),
                       ]),

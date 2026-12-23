@@ -31,6 +31,9 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _currentIndex = 0;
+
+  /// Tanggal saat data terakhir dimuat; berbeda berarti hari sudah berganti.
+  DateTime _loadedDay = DateUtils.dateOnly(DateTime.now());
   late final AnimationController _tabFade = AnimationController(
     vsync: this,
     duration: AppMotion.fast,
@@ -81,7 +84,8 @@ class _MainScreenState extends State<MainScreen>
     ShibaPrefs.refreshDay();
     final created = await RecurringRunner.run();
     if (!mounted) return;
-    if (created > 0) {
+    // Hari berganti: jatah harian, sapaan, dan periode budget ikut dihitung ulang.
+    if (created > 0 || _loadedDay != DateUtils.dateOnly(DateTime.now())) {
       _reloadAll();
     } else {
       NotificationService.instance.refreshUnreadCount();
@@ -89,6 +93,7 @@ class _MainScreenState extends State<MainScreen>
   }
 
   void _reloadAll() {
+    _loadedDay = DateUtils.dateOnly(DateTime.now());
     dashboardKey.currentState?.loadData();
     analyticsKey.currentState?.loadData();
     savingsKey.currentState?.loadData();

@@ -69,7 +69,7 @@ class NotificationService {
       if (isBudgetAlertEnabled && monthlyBudget > 0 && totalMonthExpenses > 0) {
         final ratio = totalMonthExpenses / monthlyBudget;
 
-        if (ratio >= 1.0) {
+        if (ratio > 1.0) {
           final id = 'budget_over_$periodKey';
           items.add(NotificationItem(
             id: id,

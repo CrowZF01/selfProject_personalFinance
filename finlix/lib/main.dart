@@ -14,10 +14,9 @@ import 'core/services/app_lock.dart';
 import 'core/services/recurring_runner.dart';
 import 'core/services/reminder_service.dart';
 import 'core/services/shiba_prefs.dart';
+import 'core/services/ui_prefs.dart';
 import 'screens/lock/lock_gate.dart';
-import 'widgets/glass_card.dart';
 import 'widgets/paw_tap_layer.dart';
-import 'core/utils/haptics.dart';
 import 'core/theme/app_theme.dart';
 import 'core/logic/first_run.dart';
 import 'screens/startup/startup_gate.dart';
@@ -46,13 +45,7 @@ void main() async {
   applyDateLocale();
   AppStrings.languageNotifier.addListener(applyDateLocale);
   try {
-    // Mode hemat baterai: matikan blur kaca agar ringan di HP kelas bawah.
-    final saver = await DbHelper.instance.getSetting('battery_saver');
-    GlassCard.blurEnabled = saver != 'true';
-    Haptics.enabled =
-        await DbHelper.instance.getSetting('haptics_enabled') != 'false';
-    PawTapLayer.enabled =
-        await DbHelper.instance.getSetting('paw_effect') != 'false';
+    await UiPrefs.load();
     DefaultCategories.setCustom(await DbHelper.instance.getCustomCategories());
     await ShibaPrefs.load();
     await DbHelper.instance.purgeOrphanReceipts();
