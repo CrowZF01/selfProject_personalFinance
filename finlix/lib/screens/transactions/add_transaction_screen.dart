@@ -742,7 +742,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       clipBehavior: Clip.none,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 52),
+          // Cakar shiba hanya menyentuh tepi kartu, tidak sampai ke tulisan "Nominal".
+          padding: const EdgeInsets.only(top: 68),
           child: GlassCard(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
             child: Column(
@@ -851,7 +852,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ),
         Positioned(
           left: 96,
-          top: 14,
+          top: 24,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(

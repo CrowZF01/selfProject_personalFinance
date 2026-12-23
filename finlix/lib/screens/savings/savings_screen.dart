@@ -37,7 +37,6 @@ class SavingsScreen extends StatefulWidget {
 }
 
 class SavingsScreenState extends State<SavingsScreen> {
-  bool _isRoundUpsEnabled = true;
   List<SavingsGoalModel> _goals = [];
   List<AccountModel> _accounts = [];
   bool _isLoading = true;
@@ -148,10 +147,6 @@ class SavingsScreenState extends State<SavingsScreen> {
                         totalTarget: totalTarget,
                         overallProgress: overallProgress,
                       ),
-                      const SizedBox(height: 14),
-
-                      // Round-Ups Toggle Card
-                      _buildRoundUpsCard(),
                       const SizedBox(height: 18),
 
                       // Your Savings Pots Header
@@ -341,95 +336,6 @@ class SavingsScreenState extends State<SavingsScreen> {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRoundUpsCard() {
-    return GlassCard(
-      blur: false,
-      radius: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          // Refresh Icon
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AppColors.accentSoft,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.sync_rounded,
-              color: AppColors.peachText,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-
-          // Titles
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppStrings.t('pots.roundup_title'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  AppStrings.t('pots.roundup_body'),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.peachText,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Switch / Checkmark Toggle
-          GestureDetector(
-            onTap: () {
-              setState(() {
-                _isRoundUpsEnabled = !_isRoundUpsEnabled;
-              });
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 48,
-              height: 28,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: _isRoundUpsEnabled ? AppColors.accent : AppColors.borderStrong,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Align(
-                alignment: _isRoundUpsEnabled ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: _isRoundUpsEnabled
-                      ? Icon(
-                          Icons.check_rounded,
-                          size: 14,
-                          color: AppColors.accentText,
-                        )
-                      : null,
-                ),
-              ),
-            ),
           ),
         ],
       ),
