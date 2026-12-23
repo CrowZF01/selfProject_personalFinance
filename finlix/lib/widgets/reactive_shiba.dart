@@ -23,7 +23,7 @@ export '../core/art/shiba_art.dart' show ShibaPose;
 /// - Diketuk: memantul, tersenyum 1,4 detik, tiga jejak kaki naik, getar halus.
 /// - Diketuk lima kali dalam 2 detik: melompat tiga kali, ekor mengibas, konfeti.
 ///
-/// Pada pose badan penuh (duduk/ngantuk/rayakan) ekor dan kepala adalah lapisan sendiri
+/// Pada pose badan penuh ekor dan kepala adalah lapisan sendiri
 /// (lihat `ShibaArt.parts`), jadi menggeleng hanya menggerakkan kepala dan badan tetap diam.
 /// Mode hemat baterai menghentikan gerak acak.
 class ReactiveShiba extends StatefulWidget {
@@ -190,7 +190,7 @@ class _ReactiveShibaState extends State<ReactiveShiba>
   Widget build(BuildContext context) {
     // Widget const tidak ikut dibangun ulang saat tema berganti, jadi dengarkan sendiri.
     return ListenableBuilder(
-      listenable: Listenable.merge([AppTheme.themeNotifier, ShibaArt.accessory]),
+      listenable: Listenable.merge([AppTheme.themeNotifier, ShibaArt.wearing]),
       builder: (context, _) => _content(context),
     );
   }

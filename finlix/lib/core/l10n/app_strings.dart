@@ -19,6 +19,13 @@ class AppStrings {
 
   static String get language => languageNotifier.value;
 
+  /// Nama shiba pilihan pengguna ('' = belum diberi nama); diisi oleh `ShibaPrefs`.
+  static final ValueNotifier<String> shibaName = ValueNotifier<String>('');
+  static const String defaultShibaName = 'Shiba';
+
+  /// Pengganti `{shiba}` di semua teks.
+  static String get shibaLabel => shibaName.value.isEmpty ? defaultShibaName : shibaName.value;
+
   static Future<void> init() async {
     try {
       final saved = await DbHelper.instance.getSetting(settingKey);
@@ -42,7 +49,7 @@ class AppStrings {
     if (args != null) {
       args.forEach((k, v) => text = text.replaceAll('{$k}', v));
     }
-    return text;
+    return text.replaceAll('{shiba}', shibaLabel);
   }
 
   /// Nama kategori bawaan menurut bahasa aktif; [fallback] dipakai untuk kategori yang belum punya terjemahan.
@@ -124,7 +131,7 @@ class AppStrings {
     'rec.delete_body': 'Transaksi yang sudah tercatat tidak ikut terhapus.',
     'rec.recorded': '{n} transaksi berulang dicatat',
     'lock.title': 'Masukkan PIN',
-    'lock.sub': 'Tenang, shiba tidak mengintip',
+    'lock.sub': 'Tenang, {shiba} tidak mengintip',
     'lock.wrong': 'PIN salah, coba lagi',
     'lock.wait': 'Terlalu sering salah. Coba lagi dalam {s} detik',
     'lock.forgot': 'Lupa PIN? Hapus data FinLix di Setelan Android, lalu pulihkan dari backup.',
@@ -158,7 +165,7 @@ class AppStrings {
     'push.hour_help': 'Pilih jamnya (menit diabaikan)',
     'push.on': 'Notifikasi aktif',
     'push.denied': 'Izin notifikasi ditolak. Nyalakan di Setelan Android.',
-    'push.evening_title': 'Shiba menunggu catatanmu 🐾',
+    'push.evening_title': '{shiba} menunggu catatanmu 🐾',
     'push.evening_1': 'Hari ini belanja apa saja? Catat sebentar, yuk.',
     'push.evening_2': 'Belum ada catatan hari ini. Beberapa detik saja cukup.',
     'push.evening_3': 'Jaga streak-nya! Catat pengeluaran hari ini.',
@@ -207,6 +214,35 @@ class AppStrings {
     'acc.unlocked': 'Terbuka',
     'acc.need': 'Streak {n} hari',
     'acc.locked': 'Terbuka setelah mencatat {n} hari berturut-turut',
+    // Shiba peliharaan
+    'shiba.title': 'Shiba kamu',
+    'shiba.tile_sub': 'Beri nama dan isi ulang tahunmu',
+    'shiba.name': 'Nama shiba',
+    'shiba.birthday': 'Ulang tahunmu',
+    'shiba.birthday_none': 'Belum diisi. {shiba} akan merayakannya di Home.',
+    'shiba.birthday_help': 'Pilih tanggal dan bulan (tahun diabaikan)',
+    'shiba.preview': 'Contoh di notifikasi',
+    'shiba.saved': 'Tersimpan',
+    'bowl.title': 'Mangkuk {shiba}',
+    'bowl.empty': 'Masih kosong. Catat satu transaksi untuk mengisinya.',
+    'bowl.fed': 'Terisi, hari ini sudah {n} catatan.',
+    'bowl.eating': '{shiba} sedang makan. Makasih sudah mencatat!',
+    'bowl.week': '{n} dari 7 hari terakhir terisi',
+    'bowl.independence': 'Dirgahayu Indonesia! {shiba} ikut merayakan.',
+    'bowl.eid': 'Selamat Lebaran! Maaf lahir batin dari {shiba}.',
+    'bowl.birthday': 'Selamat ulang tahun! {shiba} sudah menyiapkan kue.',
+    'bowl.newYear': 'Selamat tahun baru! Semoga catatannya makin rapi.',
+    // Foto struk
+    'receipt.title': 'Foto struk',
+    'receipt.hint': 'Opsional. Foto dikecilkan supaya hemat memori.',
+    'receipt.zoom': 'Ketuk foto untuk memperbesar',
+    'receipt.camera': 'Kamera',
+    'receipt.gallery': 'Galeri',
+    'receipt.remove': 'Hapus foto struk',
+    'receipt.close': 'Tutup',
+    'receipt.badge': 'struk',
+    'receipt.too_big': 'Fotonya terlalu besar. Coba foto lain atau pakai kamera.',
+    'receipt.failed': 'Foto tidak bisa dibuka. Coba lagi.',
     // Perkenalan
     'onb.start': 'Mulai',
     'onb.next': 'Lanjut',
@@ -258,7 +294,7 @@ class AppStrings {
     'home.total_balance': 'Total Saldo',
     'home.wallet_count': '{n} dompet',
     'home.empty_title': 'Belum ada catatan',
-    'home.empty_body': 'Catat transaksi pertamamu, shiba menunggu!',
+    'home.empty_body': 'Catat transaksi pertamamu, {shiba} menunggu!',
     'home.balance': 'Selisih',
     'home.manage_wallets': 'Kelola',
     'common.reset': 'Reset',
@@ -322,7 +358,7 @@ class AppStrings {
     'analytics.n_tx': '{n} transaksi',
     'analytics.empty_title': 'Belum ada pengeluaran bulan ini',
     'analytics.empty_body': 'Transaksi yang kamu catat lewat tombol (+) akan muncul di sini sebagai grafik.',
-    'analytics.insight_title': 'Kata Shiba',
+    'analytics.insight_title': 'Kata {shiba}',
     'analytics.top_cat': 'Terbesar',
     'analytics.insight_top': '{cat} jadi pengeluaran terbesarmu bulan ini: {amount} ({pct}% dari total).',
     'analytics.insight_none': 'Belum ada pengeluaran tercatat bulan ini.',
@@ -473,7 +509,7 @@ class AppStrings {
     'rec.delete_body': 'Transactions already logged are kept.',
     'rec.recorded': '{n} recurring transactions logged',
     'lock.title': 'Enter your PIN',
-    'lock.sub': "Don't worry, your shiba isn't looking",
+    'lock.sub': "Don't worry, {shiba} isn't looking",
     'lock.wrong': 'Wrong PIN, try again',
     'lock.wait': 'Too many tries. Try again in {s} seconds',
     'lock.forgot': 'Forgot it? Clear FinLix data in Android settings, then restore a backup.',
@@ -507,7 +543,7 @@ class AppStrings {
     'push.hour_help': 'Pick the hour (minutes are ignored)',
     'push.on': 'Notifications are on',
     'push.denied': 'Permission denied. Turn it on in Android settings.',
-    'push.evening_title': 'Your shiba is waiting 🐾',
+    'push.evening_title': '{shiba} is waiting 🐾',
     'push.evening_1': 'What did you spend today? Log it real quick.',
     'push.evening_2': 'Nothing logged today. It only takes a few seconds.',
     'push.evening_3': "Keep your streak! Log today's spending.",
@@ -556,6 +592,35 @@ class AppStrings {
     'acc.unlocked': 'Unlocked',
     'acc.need': '{n}-day streak',
     'acc.locked': 'Unlocks after logging {n} days in a row',
+    // Shiba peliharaan
+    'shiba.title': 'Your shiba',
+    'shiba.tile_sub': 'Give it a name and set your birthday',
+    'shiba.name': "Shiba's name",
+    'shiba.birthday': 'Your birthday',
+    'shiba.birthday_none': 'Not set. {shiba} will celebrate it on Home.',
+    'shiba.birthday_help': 'Pick the day and month (year is ignored)',
+    'shiba.preview': 'How it looks in a notification',
+    'shiba.saved': 'Saved',
+    'bowl.title': "{shiba}'s bowl",
+    'bowl.empty': 'Still empty. Log one transaction to fill it.',
+    'bowl.fed': 'Filled, {n} logged today.',
+    'bowl.eating': '{shiba} is eating. Thanks for logging!',
+    'bowl.week': 'Filled on {n} of the last 7 days',
+    'bowl.independence': 'Happy Independence Day! {shiba} is celebrating too.',
+    'bowl.eid': 'Happy Eid from {shiba}!',
+    'bowl.birthday': 'Happy birthday! {shiba} got you a cake.',
+    'bowl.newYear': 'Happy new year! Here is to tidy records.',
+    // Foto struk
+    'receipt.title': 'Receipt photo',
+    'receipt.hint': 'Optional. Photos are resized to save space.',
+    'receipt.zoom': 'Tap the photo to enlarge',
+    'receipt.camera': 'Camera',
+    'receipt.gallery': 'Gallery',
+    'receipt.remove': 'Remove receipt photo',
+    'receipt.close': 'Close',
+    'receipt.badge': 'receipt',
+    'receipt.too_big': 'That photo is too large. Try another one or use the camera.',
+    'receipt.failed': 'The photo could not be opened. Try again.',
     // Perkenalan
     'onb.start': 'Get started',
     'onb.next': 'Next',
@@ -604,7 +669,7 @@ class AppStrings {
     'home.total_balance': 'Total Balance',
     'home.wallet_count': '{n} wallets',
     'home.empty_title': 'Nothing logged yet',
-    'home.empty_body': 'Add your first transaction, the shiba is waiting!',
+    'home.empty_body': 'Add your first transaction, {shiba} is waiting!',
     'home.balance': 'Net',
     'home.manage_wallets': 'Manage',
     'common.reset': 'Reset',
@@ -666,7 +731,7 @@ class AppStrings {
     'analytics.n_tx': '{n} transactions',
     'analytics.empty_title': 'No expenses this month',
     'analytics.empty_body': 'Transactions you add with the (+) button will appear here as charts.',
-    'analytics.insight_title': 'Shiba says',
+    'analytics.insight_title': '{shiba} says',
     'analytics.top_cat': 'Top',
     'analytics.insight_top': '{cat} is your biggest expense this month: {amount} ({pct}% of total).',
     'analytics.insight_none': 'No expenses recorded this month yet.',

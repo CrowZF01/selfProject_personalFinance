@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 import 'package:flutter/painting.dart' show Alignment;
 
 /// Gambar maskot shiba inu FinLix sebagai string SVG (digambar sendiri, bukan tiruan karakter mana pun).
@@ -10,13 +10,14 @@ import 'package:flutter/painting.dart' show Alignment;
 /// - [ShibaPose.peekHide]: menutup mata dengan dua cakar (layar kunci, saat PIN diketik).
 /// - [ShibaPose.avatar]: kepala saja (tanpa cakar), untuk lingkaran avatar.
 /// - [ShibaPose.sit]/[ShibaPose.sleepy]: badan penuh duduk.
+/// - [ShibaPose.yawn]: duduk menguap (pagi hari).
 /// - [ShibaPose.happy]: duduk tertawa dengan lidah sedikit keluar (menyapa).
 /// - [ShibaPose.celebrate]: sama dengan happy, ditambah konfeti. Kaki depan selalu di tanah:
 ///   anjing menunjukkan senang dengan ekor dan kepala miring, bukan mengangkat tangan.
 ///
 /// Shiba yang berjalan (tampak samping) ada di `shiba_walk.dart`, memakai palet [ShibaCoat] yang sama.
 /// Mode gelap memakai warna shiba *black and tan* (arang dengan aksen cokelat muda).
-enum ShibaPose { peek, peekHappy, peekWorried, peekSleepy, peekHide, avatar, sit, sleepy, happy, celebrate }
+enum ShibaPose { peek, peekHappy, peekWorried, peekSleepy, peekHide, avatar, sit, sleepy, yawn, happy, celebrate }
 
 /// Palet bulu shiba (heksadesimal `#RRGGBB`).
 class ShibaCoat {
@@ -102,14 +103,23 @@ class ShibaParts {
   final String head;
 }
 
-enum _Face { calm, happy, joy, sleepy, worried }
+enum _Face { calm, happy, joy, sleepy, yawn, worried }
 
 class ShibaArt {
   /// Aksesori yang sedang dipakai (id di `ShibaAccessory.all`, 'none' = tanpa aksesori).
   static final ValueNotifier<String> accessory = ValueNotifier<String>('none');
 
+  /// Aksesori hari spesial (mis. 'band' saat 17 Agustus); mengalahkan [accessory] selama terisi.
+  static final ValueNotifier<String?> special = ValueNotifier<String?>(null);
+
+  /// Yang benar-benar tampil di kepala shiba saat ini.
+  static String get worn => special.value ?? accessory.value;
+
+  /// Berubah setiap kali [worn] mungkin berubah.
+  static final Listenable wearing = Listenable.merge([accessory, special]);
+
   /// Akhiran key widget: gambar SVG hanya dimuat ulang bila key-nya berubah.
-  static String get accessoryKey => accessory.value == 'none' ? '' : '-${accessory.value}';
+  static String get accessoryKey => worn == 'none' ? '' : '-$worn';
 
   static const String _fullBox = '0 0 200 214';
   static const String _peekBox = '16 4 168 168';
@@ -127,7 +137,10 @@ class ShibaArt {
 
   /// Apakah pose ini badan penuh (bisa dipecah jadi lapisan ekor/badan/kepala).
   static bool isFullBody(ShibaPose pose) =>
-      pose == ShibaPose.sit || pose == ShibaPose.sleepy || isJoyful(pose);
+      pose == ShibaPose.sit ||
+      pose == ShibaPose.sleepy ||
+      pose == ShibaPose.yawn ||
+      isJoyful(pose);
 
   /// Pose senang: ekor lebih cepat dan kepala sering dimiringkan.
   static bool isJoyful(ShibaPose pose) =>
@@ -146,6 +159,7 @@ class ShibaArt {
       ShibaPose.sit => _wrap(_fullBox, _tail(c) + _sitTorso(c) + _bodyHead(c, _Face.calm)),
       ShibaPose.sleepy =>
         _wrap(_fullBox, _tail(c) + _sitTorso(c) + _bodyHead(c, _Face.sleepy) + _zzz(c)),
+      ShibaPose.yawn => _wrap(_fullBox, _tail(c) + _sitTorso(c) + _bodyHead(c, _Face.yawn)),
       ShibaPose.happy => _wrap(_fullBox, _tail(c) + _sitTorso(c) + _bodyHead(c, _Face.joy)),
       ShibaPose.celebrate =>
         _wrap(_fullBox, _confetti + _tail(c) + _sitTorso(c) + _bodyHead(c, _Face.joy)),
@@ -159,9 +173,11 @@ class ShibaArt {
     final c = ShibaCoat.of(dark: dark);
     final face = isJoyful(pose)
         ? _Face.joy
-        : pose == ShibaPose.sleepy
-            ? _Face.sleepy
-            : _Face.calm;
+        : switch (pose) {
+            ShibaPose.sleepy => _Face.sleepy,
+            ShibaPose.yawn => _Face.yawn,
+            _ => _Face.calm,
+          };
     return ShibaParts(
       tail: _wrap(_fullBox, _tail(c)),
       torso: _wrap(_fullBox, (pose == ShibaPose.celebrate ? _confetti : '') + _sitTorso(c)),
@@ -187,7 +203,7 @@ class ShibaArt {
           '<g transform="translate(200 0) scale(-1 1)">'
           '<path d="M59 98Q69 84 79 98" fill="none" stroke="${c.ink}" stroke-width="4.4" stroke-linecap="round"/>'
           '</g>',
-      _Face.sleepy =>
+      _Face.sleepy || _Face.yawn =>
           '<path d="M59 94Q69 103 79 94" fill="none" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/>'
           '<g transform="translate(200 0) scale(-1 1)">'
           '<path d="M59 94Q69 103 79 94" fill="none" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/>'
@@ -208,13 +224,16 @@ class ShibaArt {
           '<path d="M91 142Q100 134 109 142Q106 150 100 150Q94 150 91 142Z" fill="#FF8F9C"/>'
           '<path d="M100 124V129M84 128Q93 136 100 129Q107 136 116 128" fill="none" stroke="${c.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
           '${face == _Face.joy ? _tongue : ''}',
+      _Face.yawn =>
+          '<path d="M86 131C88 124 112 124 114 131C119 146 113 160 100 160C87 160 81 146 86 131Z" fill="#8A3B40" stroke="${c.ink}" stroke-width="2.6"/>'
+          '<path d="M89.5 150C92 142 108 142 110.5 150C108 157 104 158.5 100 158.5C96 158.5 92 157 89.5 150Z" fill="#FF8F9C"/>',
       _Face.worried =>
           '<path d="M100 125V129M88 136Q94 130 100 134Q106 138 112 132" fill="none" stroke="${c.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
       _ =>
           '<path d="M100 125V130M86 130Q93 139 100 130Q107 139 114 130" fill="none" stroke="${c.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
     };
     final brows = face == _Face.worried ? _worriedBrows(c) : _brows(c);
-    return '${_skull(c)}$brows$eyes${_nose(c)}$mouth${accessorySvg(accessoryId ?? accessory.value)}';
+    return '${_skull(c)}$brows$eyes${_nose(c)}$mouth${accessorySvg(accessoryId ?? worn)}';
   }
 
   /// Telinga, wajah, dan topeng krem.
@@ -251,6 +270,11 @@ class ShibaArt {
 
   /// Gambar aksesori di atas kepala (koordinat wajah 200x200); kosong bila tidak ada.
   static String accessorySvg(String id) => switch (id) {
+        // Ikat kepala merah putih (17 Agustus).
+        'band' =>
+          '<path d="M52 60C72 45 128 45 148 60" fill="none" stroke="#D83A46" stroke-width="9"/>'
+          '<path d="M48.5 68C70 53 130 53 151.5 68" fill="none" stroke="#FFFFFF" stroke-width="8"/>'
+          '<path d="M150 60C160 58 168 62 172 70L164 71L166 79C158 76 152 72 149 66Z" fill="#D83A46" stroke="#A92430" stroke-width="1.6" stroke-linejoin="round"/>',
         'bow' =>
           '<path d="M142 46C128 30 118 34 119 46C118 58 128 62 142 46Z" fill="#F2708A" stroke="#B8465F" stroke-width="2" stroke-linejoin="round"/>'
           '<path d="M142 46C156 30 166 34 165 46C166 58 156 62 142 46Z" fill="#F2708A" stroke="#B8465F" stroke-width="2" stroke-linejoin="round"/>'

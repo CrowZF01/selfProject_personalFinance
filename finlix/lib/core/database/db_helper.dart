@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
@@ -14,7 +15,7 @@ class DbHelper {
   /// Versi skema database. Naikkan angka ini setiap ada perubahan tabel/kolom,
   /// lalu tambahkan langkah migrasinya di [_migrateTo] DAN perbarui [_createDB]
   /// agar instalasi baru langsung memakai skema terbaru.
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   /// Tabel & kolom yang ikut dalam backup/restore (urutan = urutan restore).
   static const Map<String, List<String>> _backupColumns = {
@@ -25,6 +26,8 @@ class DbHelper {
     'categories': ['id', 'name', 'type', 'icon_key', 'color', 'archived'],
     'category_budgets': ['category_id', 'amount'],
     'recurring': ['id', 'title', 'amount', 'type', 'category_id', 'account_id', 'frequency', 'next_date', 'anchor_day', 'active'],
+    // Foto struk disimpan sebagai base64 di file backup.
+    'receipts': ['transaction_id', 'image'],
     'settings': ['key', 'value'],
   };
 
@@ -95,7 +98,18 @@ class DbHelper {
       // Kategori buatan sendiri, budget per kategori, transaksi berulang.
       await _createPlanningTables(db);
     }
+    if (version == 4) {
+      await _createReceiptTable(db);
+    }
   }
+
+  /// Foto struk, satu per transaksi. Dipisah dari `transactions` supaya daftar tetap ringan.
+  Future<void> _createReceiptTable(Database db) => db.execute('''
+      CREATE TABLE IF NOT EXISTS receipts (
+        transaction_id INTEGER PRIMARY KEY,
+        image BLOB NOT NULL
+      )
+    ''');
 
   static Map<String, Object?> _defaultAccountMap() => {
         'name': 'Dompet Utama',
@@ -176,6 +190,7 @@ class DbHelper {
     await _createAccountTables(db);
     await db.insert('accounts', _defaultAccountMap());
     await _createPlanningTables(db);
+    await _createReceiptTable(db);
 
     // Savings Goals Table
     await db.execute('''
@@ -227,6 +242,47 @@ class DbHelper {
       where: 'id = ?',
       whereArgs: [transaction.id],
     );
+  }
+
+  // --- Foto struk ---
+
+  /// Transaksi mana saja yang punya foto struk.
+  Future<Set<int>> getReceiptIds() async {
+    final db = await instance.database;
+    final rows = await db.query('receipts', columns: ['transaction_id']);
+    return {for (final r in rows) r['transaction_id'] as int};
+  }
+
+  Future<Uint8List?> getReceipt(int transactionId) async {
+    final db = await instance.database;
+    final rows = await db.query(
+      'receipts',
+      columns: ['image'],
+      where: 'transaction_id = ?',
+      whereArgs: [transactionId],
+    );
+    return rows.isEmpty ? null : Uint8List.fromList(rows.first['image'] as List<int>);
+  }
+
+  /// Menyimpan foto struk; null menghapusnya.
+  Future<void> setReceipt(int transactionId, Uint8List? image) async {
+    final db = await instance.database;
+    if (image == null) {
+      await db.delete('receipts', where: 'transaction_id = ?', whereArgs: [transactionId]);
+      return;
+    }
+    await db.insert(
+      'receipts',
+      {'transaction_id': transactionId, 'image': image},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Membuang foto milik transaksi yang sudah dihapus. Dijalankan saat aplikasi dibuka, bukan saat
+  /// menghapus, supaya "Urungkan" mengembalikan transaksi lengkap dengan fotonya.
+  Future<void> purgeOrphanReceipts() async {
+    final db = await instance.database;
+    await db.delete('receipts', where: 'transaction_id NOT IN (SELECT id FROM transactions)');
   }
 
   // --- Accounts (multi-dompet) ---
@@ -726,6 +782,13 @@ class DbHelper {
       for (final row in result['settings']!)
         if (!deviceOnlySettings.contains(row['key'])) row,
     ];
+    result['receipts'] = [
+      for (final row in result['receipts']!)
+        {
+          'transaction_id': row['transaction_id'],
+          'image': base64Encode(row['image'] as List<int>),
+        },
+    ];
     return result;
   }
 
@@ -756,6 +819,7 @@ class DbHelper {
             if (raw.containsKey(column)) row[column] = raw[column];
           }
           if (entry.key == 'settings' && deviceOnlySettings.contains(row['key'])) continue;
+          if (entry.key == 'receipts') row['image'] = base64Decode(row['image'] as String);
           await txn.insert(entry.key, row);
         }
       }
@@ -787,6 +851,7 @@ class DbHelper {
     await db.delete('categories');
     await db.delete('category_budgets');
     await db.delete('recurring');
+    await db.delete('receipts');
     await db.delete('settings');
     _settingsTableVerified = false;
     await _ensureSettingsTable(db);

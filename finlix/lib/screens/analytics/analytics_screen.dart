@@ -18,6 +18,7 @@ import '../../core/logic/shiba_mood.dart';
 import '../../widgets/spending_calendar.dart';
 import 'period_recap_screen.dart';
 import '../../widgets/notification_bell_button.dart';
+import '../../widgets/shiba_refresh.dart';
 import '../../core/services/notification_service.dart';
 
 /// Warna tiap kategori untuk donut, bar, dan daftar (dibuat berbeda satu sama lain).
@@ -418,9 +419,8 @@ class AnalyticsScreenState extends State<AnalyticsScreen> {
                 valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
               ),
             )
-          : RefreshIndicator(
+          : ShibaRefresh(
               onRefresh: loadData,
-              color: AppColors.primary,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 child: Padding(

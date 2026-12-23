@@ -17,7 +17,9 @@ import '../../core/utils/haptics.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/shiba_mascot.dart';
 import '../../widgets/reactive_shiba.dart';
-import '../../core/art/shiba_art.dart' show ShibaArt;
+import '../../widgets/shiba_refresh.dart';
+import '../../core/services/shiba_prefs.dart';
+import 'shiba_profile_screen.dart';
 import '../../core/data/default_categories.dart';
 import '../../core/services/app_lock.dart';
 import '../../core/services/app_sync.dart';
@@ -1527,7 +1529,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               await AppLock.instance.disable();
               await AppStrings.setLanguage(AppStrings.language);
               DefaultCategories.setCustom(const []);
-              ShibaArt.accessory.value = 'none';
+              await ShibaPrefs.load();
               AppFormatters.setCurrency('IDR (Rp)');
               await AppTheme.setTheme('warm_peach');
               setState(() => _selectedTheme = 'warm_peach');
@@ -1588,9 +1590,8 @@ class ProfileScreenState extends State<ProfileScreen> {
           ? Center(
               child: CircularProgressIndicator(color: AppColors.primary),
             )
-          : RefreshIndicator(
+          : ShibaRefresh(
               onRefresh: loadData,
-              color: AppColors.primary,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
@@ -1806,6 +1807,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                               Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textFaint),
                             ],
                           ),
+                        ),
+                        _buildSettingsTile(
+                          icon: Icons.pets_rounded,
+                          title: AppStrings.t('shiba.title'),
+                          subtitle: AppStrings.t('shiba.tile_sub'),
+                          onTap: () => _open(const ShibaProfileScreen()),
+                          trailing: _chevron(),
                         ),
                         _buildSettingsTile(
                           icon: Icons.checkroom_rounded,
@@ -2325,7 +2333,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           Text(
-            'FinLix 1.1.0',
+            'FinLix 1.2.0',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,

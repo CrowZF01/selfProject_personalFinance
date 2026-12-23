@@ -8,11 +8,22 @@ import 'shiba_art.dart';
 /// dihitung dari posisi telapak (kinematika terbalik). Supaya telapak tidak terlihat meluncur, gambar
 /// harus digeser dengan kecepatan [unitsPerSecond] x (lebar gambar / [boxWidth]).
 class ShibaWalkPainter extends CustomPainter {
-  const ShibaWalkPainter({required this.phase, required this.dark});
+  const ShibaWalkPainter({
+    required this.phase,
+    required this.dark,
+    this.accessory = 'none',
+    this.coin = false,
+  });
 
   /// Fase langkah 0..1 (berulang).
   final double phase;
   final bool dark;
+
+  /// Aksesori di kepala (id yang sama dengan `ShibaArt.accessorySvg`).
+  final String accessory;
+
+  /// Menggigit koin (setelah transaksi tersimpan).
+  final bool coin;
 
   static const double boxWidth = 270;
   static const double boxHeight = 200;
@@ -148,6 +159,102 @@ class ShibaWalkPainter extends CustomPainter {
       Paint()..color = const Color(0x8CFFFFFF),
     );
     canvas.drawPath(_mouth, _stroke(_hex(c.ink), 2.2));
+    _drawAccessory(canvas);
+    if (coin) {
+      const center = Offset(246, 70);
+      canvas.drawCircle(center, 11, Paint()..color = _hex(c.coin));
+      canvas.drawCircle(center, 11, _stroke(_hex(c.coin2), 2.4));
+      canvas.drawCircle(center, 6, _stroke(_hex(c.coin2).withValues(alpha: 0.7), 1.8));
+    }
+  }
+
+  // --- Aksesori tampak samping -----------------------------------------------------------------
+
+  static final Path _bowWing = _parse('M0 0C-14 -16 -24 -12 -23 0C-24 12 -14 16 0 0Z');
+  static final Path _beret = _parse('M-17 4C-26 -10 -8 -19 8 -16C23 -13 26 -2 17 5C6 1 -6 1 -17 4Z');
+  static final Path _partyHat = _parse('M0 -30L13 1C5 4 -5 4 -13 1Z');
+  static final Path _crown = _parse('M-17 2L-19 -17L-9 -9L0 -21L9 -9L19 -17L17 2C8 5 -8 5 -17 2Z');
+  static final Path _bandRed = _parse('M165 49C180 38 205 32 218 40');
+  static final Path _bandWhite = _parse('M165 52C180 41 205 35 218 43');
+  static final Path _bandKnot =
+      _parse('M165 50C158 50 152 54 149 61L156 61L155 68C161 65 166 60 168 53Z');
+
+  void _drawAccessory(Canvas canvas) {
+    // Menggambar di titik ([x], [y]) dengan kemiringan dan skala tertentu.
+    void at(double x, double y, double degrees, double scale, void Function() draw) {
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(degrees * math.pi / 180);
+      canvas.scale(scale);
+      draw();
+      canvas.restore();
+    }
+
+    void shape(Path path, int fill, int line, double width) {
+      canvas.drawPath(path, Paint()..color = Color(fill));
+      canvas.drawPath(path, _stroke(Color(line), width));
+    }
+
+    void dot(Offset center, double r, int fill, [int? line, double width = 2]) {
+      canvas.drawCircle(center, r, Paint()..color = Color(fill));
+      if (line != null) canvas.drawCircle(center, r, _stroke(Color(line), width));
+    }
+
+    switch (accessory) {
+      case 'bow':
+        at(203, 31, 14, 0.62, () {
+          shape(_bowWing, 0xFFF2708A, 0xFFB8465F, 2.6);
+          canvas.save();
+          canvas.scale(-1, 1);
+          shape(_bowWing, 0xFFF2708A, 0xFFB8465F, 2.6);
+          canvas.restore();
+          dot(Offset.zero, 6.5, 0xFFFF9DB0, 0xFFB8465F, 2.6);
+        });
+      case 'glasses':
+        final frame = _stroke(const Color(0xFF5B3A2E), 2.8);
+        final far = Rect.fromCenter(center: const Offset(227, 56), width: 9, height: 16);
+        canvas.drawLine(const Offset(203, 55), const Offset(178, 51), frame);
+        canvas.drawOval(far, Paint()..color = const Color(0x40FFFFFF));
+        canvas.drawOval(far, frame);
+        dot(const Offset(212.5, 57), 9.5, 0x38FFFFFF);
+        canvas.drawCircle(const Offset(212.5, 57), 9.5, frame);
+      case 'flower':
+        at(182, 41, 0, 0.62, () {
+          for (var i = 0; i < 5; i++) {
+            dot(Offset.fromDirection(-math.pi / 2 + i * 2 * math.pi / 5, 11), 8, 0xFFFFF3DF,
+                0xFFD9824A);
+          }
+          dot(Offset.zero, 6.5, 0xFFFFD166, 0xFFD9824A);
+        });
+      case 'beret':
+        at(204, 33, 14, 1, () {
+          canvas.drawLine(
+            const Offset(4, -17),
+            const Offset(8, -21),
+            _stroke(const Color(0xFF8F3440), 2.6),
+          );
+          shape(_beret, 0xFFC9545F, 0xFF8F3440, 1.8);
+        });
+      case 'party':
+        at(205, 34, 16, 1, () {
+          shape(_partyHat, 0xFF8FC7E8, 0xFF4C86AA, 1.8);
+          final stripe = _stroke(const Color(0xFFFFF3DF), 3);
+          canvas.drawLine(const Offset(-5, -18), const Offset(6.5, -13), stripe);
+          canvas.drawLine(const Offset(-9, -8), const Offset(10, -4), stripe);
+          dot(const Offset(0, -30), 4, 0xFFFFD166, 0xFFD19A2E, 1.6);
+        });
+      case 'crown':
+        at(205, 34, 15, 1, () {
+          shape(_crown, 0xFFFFD166, 0xFFC98F22, 1.8);
+          dot(const Offset(0, -3), 2.6, 0xFFF2708A);
+        });
+      case 'band':
+        final white = _stroke(const Color(0xFFFFFFFF), 7)..strokeCap = StrokeCap.butt;
+        final red = _stroke(const Color(0xFFD83A46), 4.5)..strokeCap = StrokeCap.butt;
+        canvas.drawPath(_bandWhite, white);
+        canvas.drawPath(_bandRed, red);
+        shape(_bandKnot, 0xFFD83A46, 0xFFA92430, 1.4);
+    }
   }
 
   // --- Kaki ------------------------------------------------------------------------------------
@@ -353,7 +460,10 @@ class ShibaWalkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ShibaWalkPainter old) =>
-      old.phase != phase || old.dark != dark;
+      old.phase != phase ||
+      old.dark != dark ||
+      old.accessory != accessory ||
+      old.coin != coin;
 }
 
 class _LegColors {

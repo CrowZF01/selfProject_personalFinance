@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/data/default_categories.dart';
@@ -14,7 +15,10 @@ import '../../widgets/animated_amount.dart';
 import '../../widgets/fade_in_slide.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
+import '../../widgets/shiba_card.dart';
 import '../../widgets/shiba_mascot.dart';
+import '../../widgets/shiba_refresh.dart';
+import '../../widgets/receipt_field.dart' show ReceiptThumbnail;
 import '../../widgets/sticker_icon.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../core/services/notification_service.dart';
@@ -54,6 +58,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   List<AccountModel> _accounts = [];
   double _budget = 0;
   List<RecurringModel> _recurring = [];
+  Set<int> _receiptIds = {};
 
   /// Teks gelembung sementara setelah shiba diketuk (null = teks mood biasa).
   String? _tapBubble;
@@ -118,6 +123,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       final accounts = await DbHelper.instance.getAccounts();
       final budget = await DbHelper.instance.getMonthlyBudget();
       final recurring = await DbHelper.instance.getRecurring();
+      final receiptIds = await DbHelper.instance.getReceiptIds();
       NotificationService.instance.refreshUnreadCount();
       if (mounted) {
         setState(() {
@@ -129,6 +135,7 @@ class DashboardScreenState extends State<DashboardScreen> {
           _accountBalances = balances;
           _budget = budget;
           _recurring = recurring;
+          _receiptIds = receiptIds;
           if (!_periodInitialized || salary != _salaryDay) {
             _salaryDay = salary;
             _periodInitialized = true;
@@ -339,9 +346,8 @@ class DashboardScreenState extends State<DashboardScreen> {
           ? Center(
               child: CircularProgressIndicator(color: AppColors.primary),
             )
-          : RefreshIndicator(
+          : ShibaRefresh(
               onRefresh: loadData,
-              color: AppColors.primary,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
@@ -372,6 +378,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                         _buildFilterActiveBanner(),
                       ],
                       const SizedBox(height: 14),
+                      FadeInSlide(index: 1, child: ShibaCard(transactions: _transactions)),
+                      const SizedBox(height: 12),
                       FadeInSlide(index: 1, child: _buildSafeToSpend()),
                       if (_accounts.isNotEmpty) ...[
                         const SizedBox(height: 12),
@@ -1928,6 +1936,22 @@ class DashboardScreenState extends State<DashboardScreen> {
                             color: AppColors.textMuted,
                           ),
                         ),
+                      if (_receiptIds.contains(tx.id))
+                        Row(
+                          children: [
+                            Icon(Icons.attach_file_rounded,
+                                size: 12, color: AppColors.accentOnSoft),
+                            const SizedBox(width: 2),
+                            Text(
+                              AppStrings.t('receipt.badge'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.accentOnSoft,
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -1954,6 +1978,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     final bool isExpense = tx.type == TransactionType.expense;
     final formattedAmt = (isExpense ? '-' : '+') + AppFormatters.formatCurrency(tx.amount);
     final dateFormatted = DateFormat('EEEE, d MMMM yyyy • HH:mm').format(tx.date);
+    final receipt = _receiptIds.contains(tx.id) ? DbHelper.instance.getReceipt(tx.id!) : null;
 
     showModalBottomSheet(
       context: context,
@@ -2098,6 +2123,19 @@ class DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ],
+              if (_receiptIds.contains(tx.id)) ...[
+                const SizedBox(height: 12),
+                FutureBuilder<Uint8List?>(
+                  future: receipt,
+                  builder: (context, snapshot) => SizedBox(
+                    height: 130,
+                    width: 100,
+                    child: snapshot.data == null
+                        ? null
+                        : ReceiptThumbnail(image: snapshot.data!),
                   ),
                 ),
               ],

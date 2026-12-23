@@ -16,6 +16,7 @@ import '../../widgets/shiba_mascot.dart';
 import '../../widgets/reactive_shiba.dart';
 import '../../widgets/sticker_icon.dart';
 import '../../widgets/notification_bell_button.dart';
+import '../../widgets/shiba_refresh.dart';
 import '../../core/services/notification_service.dart';
 
 class SavingsScreen extends StatefulWidget {
@@ -131,9 +132,8 @@ class SavingsScreenState extends State<SavingsScreen> {
                 valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
               ),
             )
-          : RefreshIndicator(
+          : ShibaRefresh(
               onRefresh: loadData,
-              color: AppColors.primary,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 child: Padding(

@@ -95,6 +95,17 @@ merespons setiap aksi, menghemat waktu), bukan sekadar banyak animasi.
 - [x] **Kalender pengeluaran** di Analitik: makin pekat makin boros, ketuk tanggal untuk jumlahnya.
 - [x] **Aksesori shiba** dari streak terpanjang: pita 3 hari, kacamata 7, bunga 14, baret 21, topi pesta 30, mahkota 60.
 
+### 7. Shiba peliharaan (versi 1.2.0, acuan: papan "Paket berikutnya" di kanvas desain)
+- [x] **Nama shiba** dan ulang tahun pemilik: Profil > Shiba kamu. Nama dipakai lewat `{shiba}` di `AppStrings`.
+- [x] **Mangkuk makan** di Home (`ShibaCard`): terisi saat mencatat; bila lupa hanya kosong, tidak ada hukuman.
+- [x] **Mengikuti waktu**: pagi menguap, siang mengajak main bola, sore duduk santai, malam tidur
+      (`shiba_day.dart`, `ShibaScene`), dengan latar taman yang langitnya ikut jam (`MeadowPainter`).
+- [x] **Hari spesial**: 17 Agustus, Lebaran (hiasan ketupat saja, tanpa pakaian ibadah), ulang tahun, tahun baru.
+      Lebaran dihitung dari kalender Hijriah aritmetik dan ditampilkan tiga hari.
+- [x] **Tarik untuk memuat ulang**: shiba mengendus tanah (`ShibaRefresh`), di keempat tab.
+- [x] **Lari membawa koin** setelah transaksi tersimpan, dan aksesori ikut terpakai saat berjalan (`WalkingShiba`).
+- [x] **Foto struk**: satu per transaksi, dikecilkan, disimpan di tabel `receipts`, ikut backup.
+
 ## Fitur versi 1.1.0
 - Kategori sendiri (12 ikon baru + ikon bawaan) dan batas budget per kategori.
 - Transaksi berulang: dicatat otomatis saat aplikasi dibuka, termasuk yang terlewat.

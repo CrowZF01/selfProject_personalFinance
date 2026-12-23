@@ -7,13 +7,13 @@ import 'package:intl/intl.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'core/database/db_helper.dart';
-import 'core/art/shiba_art.dart';
 import 'core/data/default_categories.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/services/app_actions.dart';
 import 'core/services/app_lock.dart';
 import 'core/services/recurring_runner.dart';
 import 'core/services/reminder_service.dart';
+import 'core/services/shiba_prefs.dart';
 import 'screens/lock/lock_gate.dart';
 import 'widgets/glass_card.dart';
 import 'widgets/paw_tap_layer.dart';
@@ -54,8 +54,8 @@ void main() async {
     PawTapLayer.enabled =
         await DbHelper.instance.getSetting('paw_effect') != 'false';
     DefaultCategories.setCustom(await DbHelper.instance.getCustomCategories());
-    ShibaArt.accessory.value =
-        await DbHelper.instance.getSetting('shiba_accessory') ?? 'none';
+    await ShibaPrefs.load();
+    await DbHelper.instance.purgeOrphanReceipts();
   } catch (_) {}
 
   await AppLock.instance.init();

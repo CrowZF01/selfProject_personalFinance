@@ -46,7 +46,7 @@ class ShibaMascot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([AppTheme.themeNotifier, ShibaArt.accessory]),
+      listenable: Listenable.merge([AppTheme.themeNotifier, ShibaArt.wearing]),
       builder: (context, _) => _content(context),
     );
   }

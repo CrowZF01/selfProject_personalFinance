@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
@@ -12,6 +13,7 @@ import '../../widgets/glass_card.dart';
 import '../../widgets/pastel_background.dart';
 import '../../widgets/sticker_icon.dart';
 import '../../widgets/reactive_shiba.dart';
+import '../../widgets/receipt_field.dart';
 import '../../core/utils/haptics.dart';
 import '../../core/logic/recurrence.dart';
 import '../../models/recurring_model.dart';
@@ -68,6 +70,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     super.initState();
     _accountId = widget.initialTransaction?.accountId;
     _loadAccounts();
+    _loadReceipt();
     if (widget.initialTransaction != null) {
       final tx = widget.initialTransaction!;
       _isExpense = tx.type == TransactionType.expense;
@@ -365,6 +368,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   /// Frekuensi bila transaksi baru ini juga dijadikan transaksi berulang (null = sekali saja).
   RecurringFrequency? _repeat;
 
+  Uint8List? _receipt;
+  bool _receiptChanged = false;
+
+  Future<void> _loadReceipt() async {
+    final id = widget.initialTransaction?.id;
+    if (id == null) return;
+    final image = await DbHelper.instance.getReceipt(id);
+    // Jangan menimpa foto yang sudah dipilih selagi memuat.
+    if (mounted && !_receiptChanged) setState(() => _receipt = image);
+  }
+
   Future<void> _addCategory() async {
     final created = await showCategoryEditor(context, isExpense: _isExpense);
     if (created == null || !mounted) return;
@@ -469,6 +483,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         );
 
         await DbHelper.instance.updateTransaction(tx);
+        if (_receiptChanged) await DbHelper.instance.setReceipt(tx.id!, _receipt);
         await _rememberChoices(catId);
 
         if (mounted) {
@@ -491,7 +506,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           accountId: _accountId,
         );
 
-        await DbHelper.instance.insertTransaction(tx);
+        final id = await DbHelper.instance.insertTransaction(tx);
+        if (_receipt != null) await DbHelper.instance.setReceipt(id, _receipt);
         await _saveRepeat(tx);
         await _rememberChoices(catId);
 
@@ -566,6 +582,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         const SizedBox(height: 16),
                         _buildRepeatPicker(),
                       ],
+                      const SizedBox(height: 16),
+                      ReceiptField(
+                        image: _receipt,
+                        onChanged: (image) => setState(() {
+                          _receipt = image;
+                          _receiptChanged = true;
+                        }),
+                      ),
                     ],
                   ),
                 ),

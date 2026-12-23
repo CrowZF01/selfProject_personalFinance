@@ -18,6 +18,8 @@ import '../core/services/notification_service.dart';
 import '../core/services/app_actions.dart';
 import '../core/services/app_lock.dart';
 import '../core/services/recurring_runner.dart';
+import '../core/services/shiba_moments.dart';
+import '../core/services/shiba_prefs.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -76,6 +78,7 @@ class _MainScreenState extends State<MainScreen>
 
   /// Aplikasi dibuka lagi (mungkin sudah ganti hari): catat yang jatuh tempo, segarkan widget HP.
   Future<void> _refreshAfterResume() async {
+    ShibaPrefs.refreshDay();
     final created = await RecurringRunner.run();
     if (!mounted) return;
     if (created > 0) {
@@ -123,7 +126,9 @@ class _MainScreenState extends State<MainScreen>
     Haptics.success();
     ConfettiBurst.show(context);
     await RecurringRunner.run();
-    if (mounted) _reloadAll();
+    if (!mounted) return;
+    _reloadAll();
+    ShibaMoments.saved.value++;
   }
 
   GlobalKey<DashboardScreenState> get dashboardKey =>
@@ -160,6 +165,7 @@ class _MainScreenState extends State<MainScreen>
         AppFormatters.currencyNotifier,
         AppTheme.themeNotifier,
         AppStrings.languageNotifier,
+        AppStrings.shibaName,
       ]),
       builder: (context, _) {
         final screens = [

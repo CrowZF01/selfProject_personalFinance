@@ -14,6 +14,7 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../../models/transaction_model.dart';
 import 'notification_service.dart';
+import 'shiba_prefs.dart';
 
 /// Kesalahan backup/restore dengan pesan yang siap ditampilkan ke pengguna.
 class BackupException implements Exception {
@@ -207,6 +208,7 @@ class BackupService {
     await AppTheme.init();
     await AppStrings.init();
     DefaultCategories.setCustom(await DbHelper.instance.getCustomCategories());
+    await ShibaPrefs.load();
     await NotificationService.instance.refreshUnreadCount();
   }
 
