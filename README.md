@@ -3,6 +3,9 @@
 Aplikasi pencatat keuangan pribadi dengan teman seekor shiba inu. Dibuat dengan Flutter, semua data
 tersimpan di perangkat sendiri: tanpa akun dan tanpa server.
 
+**[Coba di browser](https://finlix-three.vercel.app)**. Datanya hanya ada di browser yang kamu pakai, dan hilang kalau data
+situsnya dihapus.
+
 ![Lima layar FinLix: Home, Catat Transaksi, Analitik, Pot Tabungan, dan Home mode gelap](docs/pratinjau.webp)
 
 <sub>Gambar rancangan tampilan dengan data contoh, bukan data asli.</sub>
